@@ -2,9 +2,12 @@
 
 export type SortKey = "name" | "size" | "date" | "publisher" | "version";
 
+export const zoomLevels = ["80", "90", "100", "110", "125", "150"] as const;
+
 export const defaults = {
   lang: "auto" as "auto" | "en" | "zh" | "pt" | "es" | "ru",
   theme: "auto" as "auto" | "light" | "dark",
+  zoom: "100" as (typeof zoomLevels)[number],
   compact: false,
   /** What the window opens with: a category of the program list, or another page. */
   startPage: "apps" as "all" | "apps" | "system" | "hidden" | "store" | "recent" | "updates" | "startup" | "leftovers",
@@ -79,6 +82,7 @@ export type Prefs = typeof defaults;
 const choices: Partial<Record<keyof Prefs, readonly string[]>> = {
   lang: ["auto", "en", "zh", "pt", "es", "ru"],
   theme: ["auto", "light", "dark"],
+  zoom: zoomLevels,
   startPage: ["all", "apps", "system", "hidden", "store", "recent", "updates", "startup", "leftovers"],
   quarantine: ["7", "30", "90", "never"],
   downloadKeep: ["7", "30", "90", "never"],

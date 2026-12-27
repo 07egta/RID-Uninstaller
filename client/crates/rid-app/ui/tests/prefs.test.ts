@@ -53,3 +53,10 @@ test("migrating does not share objects with the defaults", () => {
   p.columns.size = false;
   assert.equal(defaults.columns.size, true);
 });
+
+test("interface zoom persists only supported percentages", () => {
+  assert.equal(migrate({}).zoom, "100");
+  assert.equal(migrate({ zoom: "125" }).zoom, "125");
+  assert.equal(migrate({ zoom: "500" }).zoom, "100");
+  assert.equal(migrate({ zoom: 125 }).zoom, "100");
+});

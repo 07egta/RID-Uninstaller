@@ -7,6 +7,7 @@ import { type MsgKey, t } from "./i18n";
 import PrefRow from "./PrefRow.vue";
 import ProxyPrefs from "./ProxyPrefs.vue";
 import { prefs, saveError, savePrefs } from "./prefs";
+import { zoomLevels } from "./prefsSchema";
 import RSelect from "./RSelect.vue";
 import Segmented from "./Segmented.vue";
 import { confirmBox, prefsPage } from "./ui";
@@ -44,6 +45,7 @@ const themes = computed(() => [
   { value: "light" as const, label: t("prefs.schemeLight") },
   { value: "dark" as const, label: t("prefs.schemeDark") },
 ]);
+const zoomOptions = zoomLevels.map((value) => ({ value, label: `${value}%` }));
 const startPages = computed(() => [
   ...(["all", "apps", "system", "hidden", "store"] as const).map((value) => ({ value, label: t(`cat.${value}`) })),
   { value: "recent" as const, label: t("cat.recent", "").replace(/\s*[(（].*$/, "") },
@@ -181,6 +183,7 @@ onUnmounted(() => returnFocus?.isConnected && returnFocus.focus());
             <h4>{{ t("prefs.groupAppearance") }}</h4>
             <PrefRow :label="bare('prefs.language')"><RSelect v-model="prefs.lang" :options="languages" :label="bare('prefs.language')" /></PrefRow>
             <PrefRow :label="bare('prefs.scheme')"><RSelect v-model="prefs.theme" :options="themes" :label="bare('prefs.scheme')" /></PrefRow>
+            <PrefRow :label="t('prefs.zoom')"><RSelect v-model="prefs.zoom" :options="zoomOptions" :label="t('prefs.zoom')" /></PrefRow>
             <PrefRow :label="t('prefs.startPage')"><RSelect v-model="prefs.startPage" :options="startPages" :label="t('prefs.startPage')" /></PrefRow>
             <PrefRow :label="t('prefs.compact')" for="pref-compact"><input id="pref-compact" v-model="prefs.compact" class="switch" type="checkbox" role="switch" /></PrefRow>
           </section>
