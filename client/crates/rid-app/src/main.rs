@@ -1329,11 +1329,11 @@ fn icon_response(path: &str) -> Response<Vec<u8>> {
         .map(|c| u8::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok())
         .collect::<Option<Vec<u8>>>()
         .and_then(|b| String::from_utf8(b).ok());
-    let response = match source.as_deref().and_then(icons::png) {
-        Some(png) => Response::builder()
-            .header("Content-Type", "image/png")
+    let response = match source.as_deref().and_then(icons::load) {
+        Some((mime, image)) => Response::builder()
+            .header("Content-Type", mime)
             .header("Cache-Control", "max-age=86400")
-            .body(png),
+            .body(image),
         None => Response::builder().status(StatusCode::NOT_FOUND).body(Vec::new()),
     };
     response.expect("static headers are valid")

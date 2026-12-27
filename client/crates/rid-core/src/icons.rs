@@ -1,4 +1,4 @@
-//! Program icons as PNG bytes, for the list UI.
+//! Program icons for the list UI.
 
 use std::path::{Path, PathBuf};
 
@@ -9,31 +9,41 @@ use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, I
 
 const SIZE: i32 = 48;
 
+pub(crate) fn source_path(source: &str) -> Option<(PathBuf, i32)> {
+    let (path, index) = source
+        .rsplit_once(',')
+        .and_then(|(path, index)| Some((path, index.trim().parse::<i32>().ok()?)))
+        .unwrap_or((source, 0));
+    let path = path.trim().trim_matches('"');
+    // Some installers write `%windir%\...` into a plain string value.
+    (!path.is_empty()).then(|| (PathBuf::from(crate::startup::expand_env(path)), index))
+}
+
 /// `sources` are tried in order, separated by `|`. Each is a registry `DisplayIcon` value
 /// (`path` or `path,index`), an image file, or a program's folder.
-pub fn png(sources: &str) -> Option<Vec<u8>> {
+pub fn load(sources: &str) -> Option<(&'static str, Vec<u8>)> {
     let sources: Vec<(PathBuf, i32)> = sources
         .split('|')
-        .map(|source| match source.rsplit_once(',') {
-            Some((p, i)) if i.trim().parse::<i32>().is_ok() => (p, i.trim().parse().unwrap_or(0)),
-            _ => (source, 0),
-        })
-        .map(|(path, index)| (path.trim().trim_matches('"'), index))
-        .filter(|(path, _)| !path.is_empty())
-        // Some installers write `%windir%\...` into a plain string value.
-        .map(|(path, index)| (PathBuf::from(crate::startup::expand_env(path)), index))
+        .filter_map(source_path)
         .collect();
 
     let mut program = false;
     for (path, index) in &sources {
-        let image = has_extension(path, "png");
-        if let Some(image) = image.then(|| std::fs::read(path).ok().or_else(|| std::fs::read(scaled_variant(path)?).ok())).flatten() {
-            return Some(image);
+        let png = has_extension(path, "png");
+        let jpeg = has_extension(path, "jpg");
+        if let Some(bytes) = png.then(|| std::fs::read(path).ok().or_else(|| std::fs::read(scaled_variant(path)?).ok())).flatten() {
+            return Some(("image/png", bytes));
+        }
+        if jpeg {
+            if let Some(bytes) = std::fs::read(path).ok().filter(|bytes| bytes.starts_with(&[0xff, 0xd8, 0xff])) {
+                return Some(("image/jpeg", bytes));
+            }
+            continue;
         }
         let mut files = Vec::new();
         if path.is_dir() {
             files.extend(main_programs(path).into_iter().map(|exe| (exe, 0)));
-        } else if !image {
+        } else if !png {
             // Tried even when it is not a file here: bare names such as `MsiExec.exe` are found on the search path.
             files.push((path.clone(), *index));
         }
@@ -45,14 +55,15 @@ pub fn png(sources: &str) -> Option<Vec<u8>> {
         }
         for (file, index) in files {
             if let Some(image) = extract_rgba(&file.to_string_lossy(), index).and_then(|rgba| encode(&rgba)) {
-                return Some(image);
+                return Some(("image/png", image));
             }
             program |= has_extension(&file, "exe") && file.is_file();
         }
     }
     // A program file with no icon of its own gets the one Explorer shows for such files.
     let shell32 = std::env::var("SystemRoot").ok()?;
-    program.then(|| extract_rgba(&format!(r"{shell32}\System32\shell32.dll"), 2)).flatten().and_then(|rgba| encode(&rgba))
+    program.then(|| extract_rgba(&format!(r"{shell32}\System32\shell32.dll"), 2)).flatten()
+        .and_then(|rgba| encode(&rgba)).map(|bytes| ("image/png", bytes))
 }
 
 fn has_extension(path: &Path, extension: &str) -> bool {
@@ -183,6 +194,22 @@ fn extract_rgba(path: &str, index: i32) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn png(sources: &str) -> Option<Vec<u8>> {
+        load(sources).map(|(mime, bytes)| {
+            assert_eq!(mime, "image/png");
+            bytes
+        })
+    }
+
+    #[test]
+    fn cached_jpegs_are_served_with_their_own_content_type() {
+        let sandbox = crate::testutil::Sandbox::new("jpeg-icon");
+        let icon = sandbox.file("icon.jpg");
+        let jpeg = [0xff, 0xd8, 0xff, 0xd9];
+        std::fs::write(&icon, jpeg).unwrap();
+        assert_eq!(load(&icon.to_string_lossy()), Some(("image/jpeg", jpeg.to_vec())));
+    }
 
     /// A 16x16 icon in the pre-XP format: 24-bit colour, no alpha, shape given by the mask.
     /// All pixels are red; the mask makes the left half transparent.
