@@ -12,6 +12,7 @@ pub mod downloads;
 pub mod dropfiles;
 pub mod elevation;
 pub mod facts;
+pub mod fonts;
 pub mod icons;
 pub mod installer;
 pub mod inventory;

@@ -39,16 +39,18 @@ export const confirmBox = (text: string) => show(text, true);
  * Where a list opens for `trigger`: placed against the window rather than inside its parent, so a scrolling
  * settings page or a dialog's edge never cuts it off; near the bottom of the window it opens upwards.
  */
-export function listPlace(trigger: HTMLElement, wanted: number): Record<string, string> {
+export function listPlace(trigger: HTMLElement, wanted: number, preferredWidth?: number): Record<string, string> {
   const box = trigger.getBoundingClientRect();
   const below = innerHeight - box.bottom - 8;
   const above = box.top - 8;
   const up = below < wanted && above > below;
   const room = Math.max(96, up ? above : below);
+  const width = Math.min(innerWidth - 16, Math.max(box.width, preferredWidth ?? 160));
   return {
     position: "fixed",
-    left: `${Math.max(8, Math.min(box.left, innerWidth - 8 - Math.max(box.width, 160)))}px`,
+    left: `${Math.max(8, Math.min(box.left, innerWidth - 8 - width))}px`,
     minWidth: `${box.width}px`,
+    ...(preferredWidth === undefined ? {} : { width: `${width}px` }),
     maxHeight: `${Math.min(wanted, room)}px`,
     ...(up ? { top: "auto", bottom: `${innerHeight - box.top + 4}px`, transformOrigin: "bottom" } : { top: `${box.bottom + 4}px` }),
   };

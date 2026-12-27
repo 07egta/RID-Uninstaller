@@ -2,12 +2,12 @@
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { open } from "@tauri-apps/plugin-dialog";
 import AiPrefs from "./AiPrefs.vue";
-import { api, formatSize, localMessage } from "./api";
-import { type MsgKey, t } from "./i18n";
+import { api, formatSize, type InstalledFont, localMessage } from "./api";
+import { lang, locales, type MsgKey, t } from "./i18n";
 import PrefRow from "./PrefRow.vue";
 import ProxyPrefs from "./ProxyPrefs.vue";
 import { prefs, saveError, savePrefs } from "./prefs";
-import { fontFamilies, fontSizes, zoomLevels } from "./prefsSchema";
+import { fontSizes, zoomLevels } from "./prefsSchema";
 import RSelect from "./RSelect.vue";
 import Segmented from "./Segmented.vue";
 import { confirmBox, prefsPage } from "./ui";
@@ -46,16 +46,32 @@ const themes = computed(() => [
   { value: "dark" as const, label: t("prefs.schemeDark") },
 ]);
 const zoomOptions = zoomLevels.map((value) => ({ value, label: `${value}%` }));
-const fontLabels = {
-  "Microsoft YaHei UI": "微软雅黑 (Microsoft YaHei UI)",
-  DengXian: "等线 (DengXian)",
-  SimSun: "宋体 (SimSun)",
-  SimHei: "黑体 (SimHei)",
-} as Partial<Record<(typeof fontFamilies)[number], string>>;
-const fontOptions = computed(() => fontFamilies.map((value) => ({
-  value,
-  label: value === "default" ? t("prefs.fontDefault") : fontLabels[value] ?? value,
-})));
+const fonts = ref<InstalledFont[]>([]);
+const fontsLoading = ref(true);
+const fontsFailed = ref(false);
+const fontOptions = computed(() => {
+  const locale = locales[lang.value];
+  const compare = new Intl.Collator(locale).compare;
+  const options = fonts.value.map(({ name, names }) => {
+    const local = names[locale.toLowerCase()];
+    return { value: name, label: local && local !== name ? `${local} (${name})` : name, searchText: Object.values(names).join(" ") };
+  }).sort((a, b) => compare(a.label, b.label));
+  if (prefs.fontFamily !== "default" && !options.some((font) => font.value === prefs.fontFamily)) {
+    options.unshift({ value: prefs.fontFamily, label: prefs.fontFamily, searchText: "" });
+  }
+  return [{ value: "default", label: t("prefs.fontDefault"), searchText: "" }, ...options];
+});
+
+async function readFonts() {
+  try {
+    fonts.value = await api.installedFonts();
+  } catch {
+    fontsFailed.value = true;
+  } finally {
+    fontsLoading.value = false;
+  }
+}
+
 const fontSizeOptions = fontSizes.map((value) => ({ value, label: `${value} px` }));
 const startPages = computed(() => [
   ...(["all", "apps", "system", "hidden", "store"] as const).map((value) => ({ value, label: t(`cat.${value}`) })),
@@ -155,6 +171,7 @@ function onCancel(e: Event) {
 
 onMounted(() => {
   dialog.value?.showModal();
+  void readFonts();
   void readContextMenu();
   void withDownloads(async () => {});
 });
@@ -194,7 +211,17 @@ onUnmounted(() => returnFocus?.isConnected && returnFocus.focus());
             <h4>{{ t("prefs.groupAppearance") }}</h4>
             <PrefRow :label="bare('prefs.language')"><RSelect v-model="prefs.lang" :options="languages" :label="bare('prefs.language')" /></PrefRow>
             <PrefRow :label="bare('prefs.scheme')"><RSelect v-model="prefs.theme" :options="themes" :label="bare('prefs.scheme')" /></PrefRow>
-            <PrefRow :label="t('prefs.fontFamily')"><RSelect v-model="prefs.fontFamily" :options="fontOptions" :label="t('prefs.fontFamily')" /></PrefRow>
+            <PrefRow :label="t('prefs.fontFamily')">
+              <RSelect
+                v-model="prefs.fontFamily"
+                :options="fontOptions"
+                :disabled="fontsLoading"
+                :label="t('prefs.fontFamily')"
+                :search-label="t('prefs.fontSearch')"
+                :empty-label="t('prefs.fontNone')"
+              />
+            </PrefRow>
+            <p v-if="fontsFailed" class="pref-error" role="status">{{ t("prefs.fontLoadFailed") }}</p>
             <PrefRow :label="t('prefs.fontSize')"><RSelect v-model="prefs.fontSize" :options="fontSizeOptions" :label="t('prefs.fontSize')" /></PrefRow>
             <PrefRow :label="t('prefs.zoom')"><RSelect v-model="prefs.zoom" :options="zoomOptions" :label="t('prefs.zoom')" /></PrefRow>
             <PrefRow :label="t('prefs.startPage')"><RSelect v-model="prefs.startPage" :options="startPages" :label="t('prefs.startPage')" /></PrefRow>

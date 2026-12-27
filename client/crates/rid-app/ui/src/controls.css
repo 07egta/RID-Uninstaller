@@ -282,6 +282,30 @@ input:is([type="checkbox"], [type="radio"]):disabled {
   color: var(--accent-hover);
 }
 
+.select-list.searchable {
+  scroll-padding-top: 38px;
+}
+
+.select-options {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.select-search {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  height: 38px;
+  padding: 4px;
+  background: var(--surface);
+}
+
+.select-search .input {
+  min-width: 0;
+  width: 100%;
+}
+
 .pop-enter-active {
   transition:
     opacity 0.14s var(--ease),

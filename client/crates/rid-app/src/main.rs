@@ -560,6 +560,11 @@ fn system_tool(name: String) -> CmdResult {
     shell::system_tool(&name).map_err(err)
 }
 
+#[tauri::command]
+async fn installed_fonts() -> Result<Vec<rid_core::fonts::FontFamily>, String> {
+    tauri::async_runtime::spawn_blocking(rid_core::fonts::installed).await.map_err(err)?.map_err(err)
+}
+
 fn prefs_file() -> PathBuf {
     paths::data_dir().join("preferences.json")
 }
@@ -1514,6 +1519,7 @@ fn main() {
             update_install,
             update_outcome,
             system_tool,
+            installed_fonts,
             load_prefs,
             save_prefs,
             ai_key_saved,
