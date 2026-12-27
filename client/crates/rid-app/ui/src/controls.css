@@ -369,7 +369,7 @@ input:is([type="checkbox"], [type="radio"]):disabled {
 .menu-key {
   padding-left: 24px;
   color: var(--faint);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .menu-sep {
@@ -469,7 +469,7 @@ input:is([type="checkbox"], [type="radio"]):disabled {
 
 .dialog h2 {
   margin-bottom: 14px;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -477,7 +477,7 @@ input:is([type="checkbox"], [type="radio"]):disabled {
 .dialog h3 {
   margin: 16px 0 6px;
   color: var(--faint);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 500;
 }
 
@@ -557,7 +557,7 @@ input:is([type="checkbox"], [type="radio"]):disabled {
   border-radius: 10px;
   background: var(--hover);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 0.6875rem;
   white-space: nowrap;
 }
 
@@ -609,7 +609,7 @@ input:is([type="checkbox"], [type="radio"]):disabled {
 
 .drop-path {
   color: var(--faint);
-  font-size: 12px;
+  font-size: 0.75rem;
   overflow-wrap: anywhere;
 }
 
@@ -657,7 +657,7 @@ input:is([type="checkbox"], [type="radio"]):disabled {
   border: 2px dashed var(--border-strong);
   border-radius: 12px;
   background: color-mix(in srgb, var(--surface), transparent 8%);
-  font-size: 15px;
+  font-size: 0.9375rem;
   text-align: center;
   pointer-events: none;
 }
@@ -672,7 +672,7 @@ input:is([type="checkbox"], [type="radio"]):disabled {
 .app-card-meta,
 .trace-size {
   color: var(--faint);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -690,7 +690,7 @@ input:is([type="checkbox"], [type="radio"]):disabled {
   z-index: 1;
   background: var(--surface);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .trace-note {
@@ -735,7 +735,7 @@ input:is([type="checkbox"], [type="radio"]):disabled {
   border-radius: 8px;
   background: var(--hover);
   color: var(--muted);
-  font: 12px/1.6 "Cascadia Mono", Consolas, monospace;
+  font: 0.75rem/1.6 "Cascadia Mono", Consolas, monospace;
   white-space: nowrap;
   user-select: text;
   -webkit-user-select: text;
@@ -778,7 +778,7 @@ input:is([type="checkbox"], [type="radio"]):disabled {
   border: 1px solid var(--border);
   border-radius: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 0.6875rem;
   vertical-align: 1px;
 }
 
@@ -861,7 +861,7 @@ input:is([type="checkbox"], [type="radio"]):disabled {
 .dialog .prefs-page-title {
   margin: 0;
   color: var(--text);
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
 }
 
@@ -888,7 +888,7 @@ input:is([type="checkbox"], [type="radio"]):disabled {
 .pref-group h4 {
   margin: 0 0 4px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -927,7 +927,7 @@ input:is([type="checkbox"], [type="radio"]):disabled {
 
 .pref-desc {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.4;
 }
 
@@ -1171,7 +1171,7 @@ input.switch[type="checkbox"]:checked::before {
 .proxy-fields small {
   margin-left: 2px;
   color: var(--faint);
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 
 .proxy-kind {
@@ -1218,13 +1218,13 @@ input.switch[type="checkbox"]:checked::before {
 
 .proxy-result dt {
   color: var(--faint);
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 
 .proxy-result dd {
   margin: 3px 0 0;
   overflow-wrap: anywhere;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -1237,14 +1237,14 @@ input.switch[type="checkbox"]:checked::before {
 .proxy-result dd.sub {
   overflow: hidden;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .proxy-result dd small {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 400;
 }
 
@@ -1268,7 +1268,7 @@ input.switch[type="checkbox"]:checked::before {
   padding: 10px 14px;
   border-top: 1px solid var(--border);
   list-style: none;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .proxy-result li {
@@ -1296,7 +1296,7 @@ input.switch[type="checkbox"]:checked::before {
 .proxy-result.bad p {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   overflow-wrap: anywhere;
   user-select: text;
   -webkit-user-select: text;
@@ -1344,7 +1344,7 @@ input.switch[type="checkbox"]:checked::before {
 
 .field-note {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.4;
   white-space: pre-line;
   overflow-wrap: anywhere;
@@ -1435,7 +1435,7 @@ input.switch[type="checkbox"]:checked::before {
 .model-context,
 .model-picker .select-list li.model-none {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .ai-trial {
@@ -1681,7 +1681,7 @@ input.switch[type="checkbox"]:checked::before {
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 15px;
+  font-size: 0.9375rem;
   user-select: text;
   -webkit-user-select: text;
 }
@@ -1697,7 +1697,7 @@ input.switch[type="checkbox"]:checked::before {
   border-radius: 4px;
   color: var(--muted);
   font: inherit;
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 
 .gs-results {
@@ -1727,7 +1727,7 @@ input.switch[type="checkbox"]:checked::before {
   min-height: 26px;
   padding: 2px 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -1739,7 +1739,7 @@ input.switch[type="checkbox"]:checked::before {
 .btn.gs-more {
   min-height: 22px;
   padding: 0 8px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .btn.gs-more {
@@ -1776,7 +1776,7 @@ input.switch[type="checkbox"]:checked::before {
 
 .gs-sub {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .gs-hit .chip {
@@ -1789,7 +1789,7 @@ input.switch[type="checkbox"]:checked::before {
   padding: 8px 14px;
   border-top: 1px solid var(--border);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .gs-foot kbd + kbd {
@@ -1884,7 +1884,7 @@ input.switch[type="checkbox"]:checked::before {
   border-radius: 13px;
   background: none;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   transition: background-color 0.15s var(--ease);
 }
 
@@ -1915,7 +1915,7 @@ input.switch[type="checkbox"]:checked::before {
   border-radius: 6px;
   background: color-mix(in srgb, var(--hue), transparent 84%);
   color: color-mix(in srgb, var(--hue), var(--text) 25%);
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 700;
   line-height: 1;
 }
@@ -1943,7 +1943,7 @@ input.switch[type="checkbox"]:checked::before {
 
 .upd-empty strong {
   color: var(--text);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .upd-empty .why {
@@ -1975,7 +1975,7 @@ input.switch[type="checkbox"]:checked::before {
 .sources h3 {
   margin-bottom: 6px;
   color: var(--faint);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 400;
 }
 
@@ -1992,7 +1992,7 @@ input.switch[type="checkbox"]:checked::before {
   justify-content: space-between;
   padding: 5px 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .sources .source-name {
@@ -2134,7 +2134,7 @@ input.switch[type="checkbox"]:checked::before {
 }
 
 .run-cards.many .versions b {
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .run-cards.many .steps {
@@ -2148,7 +2148,7 @@ input.switch[type="checkbox"]:checked::before {
 
 .run-now .source-tile {
   border-radius: 9px;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 .run-text {
@@ -2181,14 +2181,14 @@ input.switch[type="checkbox"]:checked::before {
 
 .run-line.small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .versions {
   flex: 0 1 auto;
   overflow: hidden;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2252,7 +2252,7 @@ input.switch[type="checkbox"]:checked::before {
   height: 18px;
   margin-top: 3px;
   color: var(--faint);
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 
 .step.now .step-name {
@@ -2292,7 +2292,7 @@ input.switch[type="checkbox"]:checked::before {
 
 .run-hint {
   flex: none;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .run-body > .pills {
@@ -2332,7 +2332,7 @@ input.switch[type="checkbox"]:checked::before {
 
 .run-sub {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2342,7 +2342,7 @@ input.switch[type="checkbox"]:checked::before {
 
 .run-row .link {
   flex: none;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .run-state {
@@ -2353,7 +2353,7 @@ input.switch[type="checkbox"]:checked::before {
   justify-content: flex-end;
   min-width: 84px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .run-state svg {
@@ -2408,7 +2408,7 @@ input.switch[type="checkbox"]:checked::before {
   border-radius: 6px;
   background: var(--hover);
   color: var(--muted);
-  font: 12px/1.5 "Cascadia Mono", Consolas, monospace;
+  font: 0.75rem/1.5 "Cascadia Mono", Consolas, monospace;
   overflow: auto;
   overflow-wrap: anywhere;
   white-space: pre-wrap;

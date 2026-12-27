@@ -1,5 +1,5 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { createApp, watch } from "vue";
+import { createApp, watch, watchEffect } from "vue";
 import App from "./App.vue";
 import { loadPrefs, prefs } from "./prefs";
 import { openStartPage } from "./store";
@@ -27,6 +27,12 @@ document.addEventListener(
 );
 
 loadPrefs().then(async () => {
+  watchEffect(() => {
+    const root = document.documentElement.style;
+    if (prefs.fontFamily === "default") root.removeProperty("--ui-font");
+    else root.setProperty("--ui-font", `"${prefs.fontFamily}"`);
+    root.setProperty("--ui-text-scale", String(Number(prefs.fontSize) / 13));
+  });
   const applyZoom = () => getCurrentWebview().setZoom(Number(prefs.zoom) / 100).catch(console.error);
   await applyZoom();
   watch(() => prefs.zoom, applyZoom);

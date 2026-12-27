@@ -60,3 +60,11 @@ test("interface zoom persists only supported percentages", () => {
   assert.equal(migrate({ zoom: "500" }).zoom, "100");
   assert.equal(migrate({ zoom: 125 }).zoom, "100");
 });
+
+test("font family and size are validated independently of interface zoom", () => {
+  const saved = migrate({ fontFamily: "SimSun", fontSize: "16", zoom: "110" });
+  assert.deepEqual([saved.fontFamily, saved.fontSize, saved.zoom], ["SimSun", "16", "110"]);
+  const invalid = migrate({ fontFamily: "unknown", fontSize: "99", zoom: "110" });
+  assert.deepEqual([invalid.fontFamily, invalid.fontSize, invalid.zoom], ["default", "13", "110"]);
+  assert.equal(migrate({ zoom: "110" }).fontSize, "13");
+});

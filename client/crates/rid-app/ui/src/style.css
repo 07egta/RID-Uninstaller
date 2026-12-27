@@ -26,7 +26,8 @@
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   /* A soft spring: overshoots by under 2% and comes back. */
   --spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.9%, 1);
-  font: 13px/1.45 "Inter Variable", Inter, "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  /* Typography uses rem so text size can change independently of the webview zoom. */
+  font: calc(16px * var(--ui-text-scale, 1))/1.45 var(--ui-font, "Inter Variable"), Inter, "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", sans-serif;
   font-feature-settings: "cv01", "ss03";
 }
 
@@ -65,6 +66,7 @@ body,
 }
 
 body {
+  font-size: 0.8125rem;
   background: var(--bg);
   color: var(--text);
   overflow: hidden;
@@ -208,7 +210,7 @@ a {
   flex: none;
   padding: 14px 8px 5px;
   color: var(--faint);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -308,7 +310,7 @@ a {
   text-align: right;
   color: var(--faint);
   font: inherit;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -350,7 +352,7 @@ a {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -387,7 +389,7 @@ a {
   padding: 0 18px;
   border-top: 1px solid var(--border);
   color: var(--faint);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 /* List */
@@ -442,7 +444,7 @@ a {
   border: 0;
   background: none;
   color: var(--faint);
-  font-size: 12px;
+  font-size: 0.75rem;
   text-align: left;
   white-space: nowrap;
   transition: color 0.15s;
@@ -870,7 +872,7 @@ mark {
   border-bottom: 1px solid var(--border);
   background: var(--bg);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .orphan-group-title {
@@ -935,7 +937,7 @@ mark {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--faint);
-  font: 12px/1.4 "Cascadia Mono", Consolas, monospace;
+  font: 0.75rem/1.4 "Cascadia Mono", Consolas, monospace;
   user-select: text;
   -webkit-user-select: text;
 }
@@ -956,7 +958,7 @@ mark {
 
 .orphan-date {
   color: var(--faint);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1016,7 +1018,7 @@ mark {
 }
 
 .panel-head h2 {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -1050,7 +1052,7 @@ mark {
   border-radius: 6px;
   background: var(--hover);
   color: var(--muted);
-  font: 12px/1.5 "Cascadia Mono", Consolas, monospace;
+  font: 0.75rem/1.5 "Cascadia Mono", Consolas, monospace;
   overflow-wrap: anywhere;
   user-select: text;
   -webkit-user-select: text;

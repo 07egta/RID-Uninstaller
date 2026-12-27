@@ -3,10 +3,14 @@
 export type SortKey = "name" | "size" | "date" | "publisher" | "version";
 
 export const zoomLevels = ["80", "90", "100", "110", "125", "150"] as const;
+export const fontFamilies = ["default", "Microsoft YaHei UI", "DengXian", "SimSun", "SimHei", "Segoe UI", "Arial", "Times New Roman"] as const;
+export const fontSizes = ["12", "13", "14", "15", "16"] as const;
 
 export const defaults = {
   lang: "auto" as "auto" | "en" | "zh" | "pt" | "es" | "ru",
   theme: "auto" as "auto" | "light" | "dark",
+  fontFamily: "default" as (typeof fontFamilies)[number],
+  fontSize: "13" as (typeof fontSizes)[number],
   zoom: "100" as (typeof zoomLevels)[number],
   compact: false,
   /** What the window opens with: a category of the program list, or another page. */
@@ -82,6 +86,8 @@ export type Prefs = typeof defaults;
 const choices: Partial<Record<keyof Prefs, readonly string[]>> = {
   lang: ["auto", "en", "zh", "pt", "es", "ru"],
   theme: ["auto", "light", "dark"],
+  fontFamily: fontFamilies,
+  fontSize: fontSizes,
   zoom: zoomLevels,
   startPage: ["all", "apps", "system", "hidden", "store", "recent", "updates", "startup", "leftovers"],
   quarantine: ["7", "30", "90", "never"],
