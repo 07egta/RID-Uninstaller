@@ -276,3 +276,41 @@ fn a_record_cannot_purge_another_batch() {
     assert_eq!(restore(&second).unwrap(), Vec::<String>::new());
     assert!(b.exists());
 }
+
+#[test]
+fn a_junction_inside_a_removed_folder_never_touches_its_target() {
+    let s = sandbox("junction-safety");
+    let victim = s.file(r"Keep\secret.txt");
+    let target_dir = victim.parent().unwrap();
+    let app = s.dir(r"Apps\Linky");
+    let held = fs::File::open(s.file(r"Apps\Linky\busy.txt")).unwrap();
+    let junction = app.join("linked");
+    let made = std::process::Command::new(system32("cmd.exe"))
+        .args(["/c", "mklink", "/J"])
+        .arg(&junction)
+        .arg(target_dir)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+
+    // Delete-path check: `delete_what_can_go` must remove only the junction itself, never its target.
+    let mut left = Vec::new();
+    delete_what_can_go(&junction, &mut left);
+    assert!(left.is_empty(), "{left:?}");
+    assert!(!junction.exists());
+    assert!(victim.exists(), "junction target must stay untouched");
+
+    // Re-create the junction and exercise the `move_tree` fallback path with a file held open in `app`.
+    let made = std::process::Command::new(system32("cmd.exe"))
+        .args(["/c", "mklink", "/J"])
+        .arg(&junction)
+        .arg(target_dir)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+    let mut pending = Vec::new();
+    let dest = s.0.join("dest");
+    let _ = move_tree(&app, &dest, &mut pending);
+    drop(held);
+    assert!(victim.exists(), "move_tree fallback must never descend into a junction");
+}

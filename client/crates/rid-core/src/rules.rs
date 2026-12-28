@@ -63,7 +63,28 @@ fn now() -> u64 {
 /// Rules decide what is offered for deletion, so they are only taken over an authenticated
 /// connection; plain HTTP is accepted for a server on this machine (development).
 pub(crate) fn allowed_server(server: &str) -> bool {
-    server.starts_with("https://") || server.starts_with("http://127.0.0.1") || server.starts_with("http://localhost")
+    if server.starts_with("https://") {
+        return true;
+    }
+    let Some(rest) = server.strip_prefix("http://") else { return false };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if authority.contains('@') {
+        return false;
+    }
+    let host = if let Some(v6) = authority.strip_prefix('[') {
+        let Some((addr, after)) = v6.split_once(']') else { return false };
+        if !after.is_empty() && !after.strip_prefix(':').is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())) {
+            return false;
+        }
+        addr
+    } else {
+        let (addr, port) = authority.split_once(':').map_or((authority, None), |(h, p)| (h, Some(p)));
+        if port.is_some_and(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit())) {
+            return false;
+        }
+        addr
+    };
+    host.eq_ignore_ascii_case("localhost") || host == "127.0.0.1" || host == "::1"
 }
 
 fn ask(server: &str, key: &str, have: u32) -> Result<Option<Answer>, String> {
@@ -209,7 +230,12 @@ mod tests {
     fn only_authenticated_or_local_servers_are_asked() {
         assert!(allowed_server("https://rules.example.com"));
         assert!(allowed_server("http://127.0.0.1:18080"));
+        assert!(allowed_server("http://localhost:18080"));
+        assert!(allowed_server("http://[::1]:18080"));
         assert!(!allowed_server("http://rules.example.com"));
+        assert!(!allowed_server("http://localhost.evil.example"));
+        assert!(!allowed_server("http://127.0.0.1.evil.example"));
+        assert!(!allowed_server("http://localhost@evil.example"));
         assert!(!allowed_server("ftp://x"));
         assert!(!allowed_server(""));
     }

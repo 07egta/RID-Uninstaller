@@ -122,16 +122,16 @@ impl Reader {
 }
 
 /// A pipe name nobody can guess: the window's process id and 128 random bits.
-pub fn new_name() -> String {
+pub fn new_name() -> io::Result<String> {
     let mut bytes = [0u8; 16];
-    // Two v4 GUIDs' worth of randomness from the system generator.
-    let guid = windows::core::GUID::new().unwrap_or_default();
+    // A v4 GUID's worth of randomness from the system generator.
+    let guid = windows::core::GUID::new().map_err(io::Error::other)?;
     bytes[..4].copy_from_slice(&guid.data1.to_le_bytes());
     bytes[4..6].copy_from_slice(&guid.data2.to_le_bytes());
     bytes[6..8].copy_from_slice(&guid.data3.to_le_bytes());
     bytes[8..].copy_from_slice(&guid.data4);
     let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-    format!(r"\\.\pipe\RidUninstaller-{}-{hex}", std::process::id())
+    Ok(format!(r"\\.\pipe\RidUninstaller-{}-{hex}", std::process::id()))
 }
 
 /// Only names this module makes are accepted on a helper's command line.
@@ -242,9 +242,9 @@ mod tests {
 
     #[test]
     fn names_are_checked() {
-        let name = new_name();
+        let name = new_name().unwrap();
         assert!(valid_name(&name), "{name}");
-        assert_ne!(name, new_name());
+        assert_ne!(name, new_name().unwrap());
         for bad in [r"\\.\pipe\other", r"\\.\pipe\RidUninstaller-1-zz", r"\\host\pipe\RidUninstaller-1-00000000000000000000000000000000", ""] {
             assert!(!valid_name(bad), "{bad}");
         }
@@ -253,7 +253,7 @@ mod tests {
     /// Both ends in this process: the peer is this test process, which runs the same program file.
     #[test]
     fn lines_go_both_ways() {
-        let name = new_name();
+        let name = new_name().unwrap();
         let listener = Listener::create(&name).unwrap();
         let me = std::process::id();
         let client = std::thread::spawn({
@@ -276,7 +276,7 @@ mod tests {
     /// the writes of the same end.
     #[test]
     fn writing_while_the_same_end_waits_to_read() {
-        let name = new_name();
+        let name = new_name().unwrap();
         let listener = Listener::create(&name).unwrap();
         let me = std::process::id();
         let client = std::thread::spawn({
@@ -298,14 +298,14 @@ mod tests {
 
     #[test]
     fn a_second_pipe_of_the_same_name_is_refused() {
-        let name = new_name();
+        let name = new_name().unwrap();
         let _first = Listener::create(&name).unwrap();
         assert!(Listener::create(&name).is_err());
     }
 
     #[test]
     fn a_wrong_expected_process_is_refused() {
-        let name = new_name();
+        let name = new_name().unwrap();
         let listener = Listener::create(&name).unwrap();
         let client = std::thread::spawn({
             let name = name.clone();
