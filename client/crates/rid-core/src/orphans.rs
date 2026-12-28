@@ -1429,7 +1429,8 @@ fn collect_steam(
                 && let Ok(text) = fs::read_to_string(entry.path())
                 && let Some((_, value)) = sources::vdf_pairs(&text).into_iter().find(|(k, _)| k.eq_ignore_ascii_case("installdir"))
             {
-                installed_dirs.insert(value.to_ascii_lowercase());
+                // A game may be a level deeper, as in `Studio\Game`: the folder here is the first part.
+                installed_dirs.insert(value.split(['\\', '/']).next().unwrap_or_default().to_ascii_lowercase());
             }
         }
         let common = steamapps.join("common");

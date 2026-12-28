@@ -129,7 +129,7 @@ defineExpose({ show: () => (input.value?.focus(), show(true)) });
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" /></svg>
     </button>
     <Transition name="pop">
-      <ul v-if="open" :id="id" ref="list" class="select-list" role="listbox" :aria-label="t('ai.modelList')" :style="place">
+      <ul v-if="open" :id="id" ref="list" class="select-list" role="listbox" :aria-label="t('ai.modelList')" :style="place" @mousedown.prevent>
         <li
           v-for="(m, i) in shown"
           :id="`${id}-${i}`"
