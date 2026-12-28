@@ -2,9 +2,15 @@
 
 export type SortKey = "name" | "size" | "date" | "publisher" | "version";
 
+export const zoomLevels = ["80", "90", "100", "110", "125", "150"] as const;
+export const fontSizes = ["12", "13", "14", "15", "16"] as const;
+
 export const defaults = {
   lang: "auto" as "auto" | "en" | "zh" | "pt" | "es" | "ru",
   theme: "auto" as "auto" | "light" | "dark",
+  fontFamily: "default",
+  fontSize: "13" as (typeof fontSizes)[number],
+  zoom: "100" as (typeof zoomLevels)[number],
   compact: false,
   /** What the window opens with: a category of the program list, or another page. */
   startPage: "apps" as "all" | "apps" | "system" | "hidden" | "store" | "recent" | "updates" | "startup" | "leftovers",
@@ -81,6 +87,8 @@ export type Prefs = typeof defaults;
 const choices: Partial<Record<keyof Prefs, readonly string[]>> = {
   lang: ["auto", "en", "zh", "pt", "es", "ru"],
   theme: ["auto", "light", "dark"],
+  fontSize: fontSizes,
+  zoom: zoomLevels,
   startPage: ["all", "apps", "system", "hidden", "store", "recent", "updates", "startup", "leftovers"],
   quarantine: ["7", "30", "90", "never"],
   downloadKeep: ["7", "30", "90", "never"],
@@ -122,6 +130,8 @@ export function migrate(saved: Record<string, unknown> | null): Prefs {
   if (ai && typeof ai === "object" && typeof ai.enabled !== "boolean") {
     out.ai.enabled = Boolean(String(ai.baseUrl ?? "").trim() || String(ai.model ?? "").trim());
   }
+  out.fontFamily = out.fontFamily.trim();
+  if (!out.fontFamily || /[\u0000-\u001f\u007f-\u009f]/u.test(out.fontFamily)) out.fontFamily = defaults.fontFamily;
   if (!(Number.isInteger(out.parallelCount) && out.parallelCount >= 2 && out.parallelCount <= 6)) out.parallelCount = defaults.parallelCount;
   if (!["off", "auto", "manual"].includes(out.proxy.mode)) out.proxy.mode = defaults.proxy.mode;
   if (!(Number.isInteger(out.proxy.port) && out.proxy.port >= 0 && out.proxy.port <= 65535)) out.proxy.port = 0;

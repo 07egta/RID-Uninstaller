@@ -167,18 +167,42 @@ pub fn list() -> Inventory {
         Ok(Err(e)) => warnings.push(format!("AppX: {e}")),
         Err(_) => warnings.push("AppX: the reader stopped unexpectedly".into()),
     }
-    // Steam registers most games in the Windows list too; those are not listed twice.
-    let extra: Vec<App> = extra
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|e| match e.id.strip_prefix("STEAM:") {
-            Some(appid) => !apps.iter().any(|a| a.id.ends_with(&format!(":Steam App {appid}"))),
-            None => true,
-        })
-        .collect();
-    apps.extend(extra);
+    merge_extra_apps(&mut apps, extra.unwrap_or_default());
     apps.sort_by_cached_key(|a| a.name.to_lowercase());
     Inventory { apps, warnings }
+}
+
+fn merge_extra_apps(apps: &mut Vec<App>, extra: Vec<App>) {
+    for app in extra {
+        // Keep the Windows entry for games it already lists, with Steam's icon and location as fallbacks.
+        let Some(appid) = app.id.strip_prefix("STEAM:") else {
+            apps.push(app);
+            continue;
+        };
+        let key = format!("Steam App {appid}");
+        let mut matched = false;
+        for registered in apps.iter_mut().filter(|registered| {
+            registered.source == Source::Steam && registered.id.rsplit(':').next() == Some(key.as_str())
+        }) {
+            matched = true;
+            if registered.icon.is_empty() {
+                registered.icon.clone_from(&app.icon);
+            }
+            if registered.install_location.is_empty() {
+                registered.install_location.clone_from(&app.install_location);
+            }
+        }
+        if !matched {
+            apps.push(app);
+        }
+    }
+}
+
+fn steam_display_icon(shown: String) -> String {
+    let game_icon = crate::icons::source_path(&shown).is_some_and(|(path, _)| {
+        path.file_name().is_some_and(|name| !name.eq_ignore_ascii_case("steam.exe")) && path.is_file()
+    });
+    if game_icon { shown } else { String::new() }
 }
 /// Many MSI packages do not register an install location. Windows Installer still knows
 /// every file it installed for the product, and the folder they share is the answer.
@@ -244,13 +268,18 @@ fn registry_app(key: &RegKey, hive: &str, key_name: &str, is_32bit: bool) -> Opt
         quiet_uninstall_string: text("QuietUninstallString"),
         modify_path: if flag("NoModify") { String::new() } else { modify_path },
         icon: {
-            let shown = text("DisplayIcon").trim_matches('"').to_string();
+            let shown = text("DisplayIcon");
             // Without one, an MSI product's icon is the one Installer keeps; any other program's is its uninstaller's.
             let fallback = || match is_msi {
                 true => msi::product_icon(key_name),
                 false => cmdline::exe_of(&text("UninstallString")).map(|exe| exe.to_string()),
             };
-            if shown.is_empty() { fallback().unwrap_or_default() } else { shown }
+            if key_name.starts_with("Steam App ") {
+                steam_display_icon(shown)
+            } else {
+                let shown = shown.trim_matches('"');
+                if shown.is_empty() { fallback().unwrap_or_default() } else { shown.to_string() }
+            }
         },
         url,
         reg_path: format!(
@@ -366,6 +395,34 @@ fn date_from_filetime_ticks(ticks: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn steam_manifest_fills_missing_icon_and_location_on_registry_entries() {
+        let sandbox = crate::testutil::Sandbox::new("steam-registry-icons");
+        let launcher = sandbox.file("Steam.EXE");
+        let game_icon = sandbox.file("game.ico");
+        let launcher_source = format!("\"{}\",0", launcher.display());
+        let game_source = format!("\"{}\",0", game_icon.display());
+        assert!(steam_display_icon(launcher_source).is_empty());
+        assert!(steam_display_icon(sandbox.0.join("missing.ico").to_string_lossy().into_owned()).is_empty());
+        assert_eq!(steam_display_icon(game_source.clone()), game_source);
+
+        let mut apps = vec![
+            App { id: "HKLM:64:Steam App 42".into(), source: Source::Steam, ..App::default() },
+            App { id: "HKLM:64:Steam App 43".into(), source: Source::Steam, icon: game_source.clone(), ..App::default() },
+        ];
+        merge_extra_apps(&mut apps, vec![
+            App { id: "STEAM:42".into(), icon: "Shortcut.ico".into(), install_location: "Game folder".into(), ..App::default() },
+            App { id: "STEAM:43".into(), icon: "Other.ico".into(), ..App::default() },
+            App { id: "STEAM:44".into(), ..App::default() },
+        ]);
+        assert_eq!(apps.len(), 3);
+        assert_eq!(apps[0].id, "HKLM:64:Steam App 42");
+        assert_eq!(apps[0].icon, "Shortcut.ico");
+        assert_eq!(apps[0].install_location, "Game folder");
+        assert_eq!(apps[1].icon, game_source);
+        assert_eq!(apps[2].id, "STEAM:44");
+    }
 
     #[test]
     fn install_date_rejects_garbage() {

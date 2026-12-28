@@ -110,6 +110,11 @@ export interface Release {
 /** What changes the system now; the backend allows one at a time. */
 export type Activity = "uninstall" | "trace" | "upgrade" | "remove" | "self_update";
 
+export interface InstalledFont {
+  name: string;
+  names: Record<string, string>;
+}
+
 export const api = {
   listApps: () => invoke<Inventory>("list_apps"),
   msiLocations: () => invoke<[id: string, folder: string][]>("msi_locations"),
@@ -132,6 +137,7 @@ export const api = {
   updateOutcome: () => invoke<["updated" | "rolled_back" | "not_installed", string] | null>("update_outcome"),
   openRegistry: (keyPath: string) => invoke<void>("open_registry", { keyPath }),
   systemTool: (name: string) => invoke<void>("system_tool", { name }),
+  installedFonts: () => invoke<InstalledFont[]>("installed_fonts"),
   loadPrefs: () => invoke<Record<string, unknown> | null>("load_prefs"),
   savePrefs: (prefs: unknown) => invoke<void>("save_prefs", { prefs }),
   aiKeySaved: () => invoke<boolean>("ai_key_saved"),

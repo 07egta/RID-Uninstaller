@@ -49,7 +49,6 @@ fn steam_app(manifest: &str, library: &Path, steam_exe: &Path) -> Option<App> {
         install_location: library.join("steamapps").join("common").join(get("installdir")?).to_string_lossy().into_owned(),
         // Steam shows its own confirmation and removes the game itself.
         uninstall_string: format!("\"{}\" steam://uninstall/{appid}", steam_exe.display()),
-        icon: steam_exe.to_string_lossy().into_owned(),
         ..App::default()
     })
 }
@@ -88,6 +87,7 @@ pub(crate) fn steam_libraries() -> Vec<PathBuf> {
 fn steam() -> Vec<App> {
     let Some(root) = steam_root() else { return Vec::new() };
     let exe = root.join("steam.exe");
+    let cache = root.join("appcache").join("librarycache");
     let mut apps = Vec::new();
     for library in steam_libraries() {
         for entry in fs::read_dir(library.join("steamapps")).into_iter().flatten().flatten() {
@@ -97,7 +97,33 @@ fn steam() -> Vec<App> {
             }
         }
     }
+    for app in &mut apps {
+        if let Some(icon) = app.id.strip_prefix("STEAM:").and_then(|id| steam_cached_icon(&cache.join(id))) {
+            app.icon = icon.to_string_lossy().into_owned();
+        }
+    }
     apps
+}
+
+// The app cache keeps icons as small, square JPEGs named by their asset hash. Other
+// library images can also have hash names, including next to the nested copy of an icon.
+fn steam_cached_icon(dir: &Path) -> Option<PathBuf> {
+    let asset_hash = |name: Option<&std::ffi::OsStr>| {
+        name.and_then(|s| s.to_str()).is_some_and(|s| s.len() == 40 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+    };
+    fs::read_dir(dir).ok()?.flatten()
+        .flat_map(|entry| {
+            let nested = entry.file_type().is_ok_and(|kind| kind.is_dir()) && asset_hash(Some(&entry.file_name()));
+            let children = nested.then(|| fs::read_dir(entry.path()).ok()).flatten();
+            std::iter::once(entry).chain(children.into_iter().flatten().flatten())
+        })
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("jpg")) && asset_hash(path.file_stem())
+        })
+        .filter(|path| imagesize::size(path).is_ok_and(|size| size.width == size.height && (16..=128).contains(&size.width)))
+        .min()
 }
 
 fn scoop() -> Vec<App> {
@@ -203,8 +229,28 @@ mod tests {
         assert_eq!(app.name, "Steamworks Common Redistributables");
         assert_eq!(app.install_location, r"D:\Games\SteamLibrary\steamapps\common\Steamworks Shared");
         assert_eq!(app.uninstall_string, r#""C:\Steam\steam.exe" steam://uninstall/228980"#);
+        assert!(app.icon.is_empty());
         assert_eq!((app.size_kb, app.install_date.as_deref()), (Some(2), Some("2026-07-13")));
         assert_eq!(steam_manifest(&app).unwrap(), Path::new(r"D:\Games\SteamLibrary\steamapps\appmanifest_228980.acf"));
+    }
+
+    #[test]
+    fn steam_cache_uses_small_square_icons_instead_of_library_art() {
+        let sandbox = crate::testutil::Sandbox::new("steam-icons");
+        let dir = sandbox.dir("730");
+        let asset = "0123456789abcdef0123456789abcdef01234567";
+        let artwork = dir.join(format!("{asset}.jpg"));
+        let nested = sandbox.dir(r"730\fedcba9876543210fedcba9876543210fedcba98").join(format!("{asset}.jpg"));
+        // JPEG SOI and a baseline frame header with the given dimensions.
+        let jpeg = |height, width| [0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 0, height, 0, width, 1, 1, 0x11, 0];
+        fs::write(&artwork, jpeg(90, 160)).unwrap();
+        fs::write(dir.join("header.jpg"), jpeg(32, 32)).unwrap();
+        assert_eq!(steam_cached_icon(&dir), None);
+        fs::write(&nested, jpeg(32, 32)).unwrap();
+        assert_eq!(steam_cached_icon(&dir), Some(nested.clone()));
+        fs::remove_file(nested).unwrap();
+        fs::write(&artwork, jpeg(32, 32)).unwrap();
+        assert_eq!(steam_cached_icon(&dir), Some(artwork));
     }
 
     #[test]
