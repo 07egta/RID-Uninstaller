@@ -37,6 +37,7 @@ const languages = computed(() => [
   { value: "zh" as const, label: "简体中文" },
   { value: "en" as const, label: "English" },
   { value: "es" as const, label: "Español" },
+  { value: "fr" as const, label: "Français" },
   { value: "pt" as const, label: "Português (Brasil)" },
   { value: "ru" as const, label: "Русский" },
 ]);
