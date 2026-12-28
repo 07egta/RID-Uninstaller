@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use winreg::RegKey;
 use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_64KEY};
 
-use crate::inventory::App;
+use crate::inventory::{App, Source};
 use crate::safety::{self, Roots, norm, within};
 use crate::startup::expand_env;
 use crate::{classes, cmdline, links, names, usage};
@@ -105,6 +105,16 @@ pub(crate) fn uninstaller_dir(app: &App) -> Option<PathBuf> {
     Some(Path::new(cmdline::exe_of(&app.uninstall_string)?).parent()?.to_path_buf())
 }
 
+/// The folder `app` says it is in, or else the one its uninstaller is in. Steam games are uninstalled
+/// by steam.exe, whose folder is Steam's and not theirs.
+pub(crate) fn own_dir(app: &App) -> Option<PathBuf> {
+    match app.install_location.as_str() {
+        "" if app.source == Source::Steam => None,
+        "" => uninstaller_dir(app),
+        location => Some(PathBuf::from(location)),
+    }
+}
+
 /// Folders the installed programs live in, except those being removed. Nothing at or above
 /// these is ever a leftover.
 pub fn other_program_dirs(removing: &[&str], all: &[App]) -> Vec<PathBuf> {
@@ -118,8 +128,7 @@ pub fn other_program_dirs(removing: &[&str], all: &[App]) -> Vec<PathBuf> {
 /// The folder `app` is or was installed in, for finding what still points into it. A proper uninstaller
 /// removes the folder and may yet leave its shortcuts and registry entries, so it need not exist.
 fn known_dir(app: &App, roots: &Roots, others: &[PathBuf]) -> Option<PathBuf> {
-    let dir = if app.install_location.is_empty() { uninstaller_dir(app)? } else { PathBuf::from(&app.install_location) };
-    let dir = safety::resolve(&dir);
+    let dir = safety::resolve(&own_dir(app)?);
     safety::check_path(&dir, roots, others).is_ok().then_some(dir)
 }
 

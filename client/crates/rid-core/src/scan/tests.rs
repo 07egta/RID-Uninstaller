@@ -42,6 +42,25 @@ fn folder_inferred_from_uninstaller_is_certain_only_when_named_after_the_program
     assert_eq!(dirs(&scan(&unnamed, &[unnamed.clone()], &roots)), [(s.0.join("Stuff"), false)]);
 }
 
+/// A Steam manifest without a folder name: neither the folder of all games nor Steam's own is the game's.
+#[test]
+fn steam_game_without_a_folder_offers_no_folder() {
+    let s = Sandbox::new("steam-nodir");
+    let roots = s.roots();
+    let steam = s.file(r"Steam\steam.exe");
+    s.file(r"Steam\steamapps\common\RidTestOther\game.exe");
+    for location in ["", r"Steam\steamapps\common", r"Steam\steamapps\common\"] {
+        let mut game = app("HKLM:64:Steam App 990001", "RidTestGame");
+        game.source = crate::inventory::Source::Steam;
+        game.uninstall_string = format!("\"{}\" steam://uninstall/990001", steam.display());
+        if !location.is_empty() {
+            game.install_location = s.0.join(location).to_string_lossy().into_owned();
+        }
+        assert_eq!(dirs(&scan(&game, &[game.clone()], &roots)), [], "{location:?}");
+        assert_eq!(program_folder(&game, &[game.clone()], &roots), None, "{location:?}");
+    }
+}
+
 /// Reported against Uninstall Tool (Teams took Office with it) and Revo (other games listed).
 #[test]
 fn folder_holding_another_program_is_not_offered() {
