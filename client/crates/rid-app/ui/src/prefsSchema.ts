@@ -43,6 +43,8 @@ export const defaults = {
   /** Clicking the search box, or typing into the window, searches every page instead of the current one. */
   globalSearch: false,
   wizard: "ask" as "ask" | "auto" | "off",
+  /** What happens to the leftovers found: only certain ones selected, all selected, or removed without showing the list. */
+  review: "certain" as "certain" | "all" | "auto",
   sort: { key: "name" as SortKey, desc: false },
   /**
    * The model provider of the user's own; switched on and complete, it takes the AI questions away from
@@ -84,6 +86,7 @@ const choices: Partial<Record<keyof Prefs, readonly string[]>> = {
   downloadKeep: ["7", "30", "90", "never"],
   updates: ["collapsed", "expanded", "always"],
   wizard: ["ask", "auto", "off"],
+  review: ["certain", "all", "auto"],
 };
 
 /** Keeps the fields of `saved` that have the default's type, one level down, and the default for the rest. */

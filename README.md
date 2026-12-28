@@ -60,7 +60,7 @@ In the portable edition, `data` holds your settings and the records of what you 
 | Search | Press `Ctrl+K` to search programs, startup entries, updates and leftovers at once. Chinese names can be found by pinyin or initials. |
 | Drag and drop | Drop shortcuts, programs or folders on the window, or on RID's desktop icon, to uninstall what they belong to. RID asks when the match is not clear. |
 | Installed programs | Browse registry and MSI entries, Microsoft Store apps, and software installed through Steam, Scoop and Chocolatey in one list. |
-| Post-uninstall scan | Review folders, registry entries, file associations, services and shortcuts tied to the program you just removed. Each finding shows its evidence. Usage records kept by Windows are listed separately and never preselected. |
+| Post-uninstall scan | Review folders, registry entries, file associations, services and shortcuts tied to the program you just removed. Each finding shows its evidence. Usage records kept by Windows are listed separately and not preselected. Under **Preferences → Uninstall & quarantine** you can have everything selected, or removed to quarantine without showing the list. |
 | Leftovers overview | Look for broken references and possible remnants of earlier uninstalls without selecting a program first. |
 | Force removal | Review and remove an app's remaining files and registry entries when its own uninstaller is missing or broken. |
 | Batch and silent uninstall | Click a program's icon to pick several and uninstall them together. Ctrl and Shift work as well. Use silent mode when the original installer supports it. |

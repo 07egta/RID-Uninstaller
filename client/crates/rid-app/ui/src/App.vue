@@ -53,7 +53,8 @@ import StartupView from "./StartupView.vue";
 import TraceDialog from "./TraceDialog.vue";
 import UpdateDialog from "./UpdateDialog.vue";
 import UpdatesView from "./UpdatesView.vue";
-import { asking, confirmBox, menu, notify, prompt, showMenu, prefsPage } from "./ui";
+import ToastBar from "./ToastBar.vue";
+import { asking, confirmBox, menu, notify, prompt, showHistory, showMenu, prefsPage } from "./ui";
 import logo from "../../icons/128x128.png";
 import UninstallerView from "./UninstallerView.vue";
 import { finished as finishedTask } from "./upgradeTasks";
@@ -117,7 +118,6 @@ function onSearchPointer(e: PointerEvent) {
   e.preventDefault();
   openGlobal();
 }
-const showHistory = ref(false);
 const about = ref<HTMLDialogElement>();
 const tracedDialog = ref<HTMLDialogElement>();
 // The element exists only while there is a record to show; open it as a modal once it does.
@@ -678,6 +678,8 @@ onUnmounted(() => removeEventListener("keydown", onKey));
     </dialog>
 
     <AiDialog v-if="asking" :key="JSON.stringify(asking.question)" v-bind="asking" @close="asking = null" />
+
+    <ToastBar />
 
     <!-- Last, so that it opens above whichever dialog asked. -->
     <PromptDialog v-if="prompt" :key="prompt.text" :prompt="prompt" />

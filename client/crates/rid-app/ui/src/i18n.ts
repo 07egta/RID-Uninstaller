@@ -143,7 +143,7 @@ const en = {
   "wiz.files": "File System (%s items)",
   "wiz.registry": "Registry (%s items)",
   "wiz.summary": "%s files and folders (%s), %s registry items",
-  "wiz.uncertain": "Not selected: the evidence is weaker, check before including it",
+  "wiz.uncertain": "The evidence is weaker: check before removing it",
   "wiz.nothing": "No leftover traces found.",
   "wiz.procs": "These processes are still running from the program's folder. Close them, or let Rid terminate them:",
   "wiz.kill": "Terminate",
@@ -724,6 +724,15 @@ const en = {
   "ev.registration": "registered by the program",
   "ev.usage_record": "usage record",
   "prefs.startPage": "Page shown at start",
+  "wiz.doneUndo": "%s items removed. They can be restored from Quarantine.",
+  "wiz.openQuarantine": "Open Quarantine",
+  "prefs.review": "Leftovers found",
+  "prefs.reviewCertain": "Select only certain ones",
+  "prefs.reviewAll": "Select all",
+  "prefs.reviewAuto": "Remove without showing",
+  "prefs.reviewDesc": "Folders that contain documents are never selected for you.",
+  "prefs.reviewPermanent": "The list is still shown while permanent deletion is on.",
+  "prefs.reviewWarn": "After an uninstall, RID will move the leftovers it finds to Quarantine without showing them first. You can restore them from there until they expire.\n\nThe list is still shown for forced removals, for folders that contain documents, when RID is not sure that something belongs to the program, and while the program is still running.\n\nTurn this on?",
 };
 
 const zh: Record<keyof typeof en, string> = {
@@ -868,7 +877,7 @@ const zh: Record<keyof typeof en, string> = {
   "wiz.files": "文件系统（%s 项）",
   "wiz.registry": "注册表（%s 项）",
   "wiz.summary": "%s 个文件和文件夹（%s），%s 个注册表项",
-  "wiz.uncertain": "默认未选中：证据较弱，确认后再勾选",
+  "wiz.uncertain": "证据较弱，确认后再删除",
   "wiz.nothing": "没有发现残留痕迹。",
   "wiz.procs": "以下进程仍在从程序目录运行。请关闭它们，或让 Rid 结束它们：",
   "wiz.kill": "结束进程",
@@ -1449,6 +1458,15 @@ const zh: Record<keyof typeof en, string> = {
   "ev.registration": "程序注册的关联",
   "ev.usage_record": "使用记录",
   "prefs.startPage": "启动时打开",
+  "wiz.doneUndo": "已删除 %s 项，可在隔离区还原。",
+  "wiz.openQuarantine": "查看隔离区",
+  "prefs.review": "扫描到的残留",
+  "prefs.reviewCertain": "只勾选确定的",
+  "prefs.reviewAll": "全部勾选",
+  "prefs.reviewAuto": "自动清理，不显示列表",
+  "prefs.reviewDesc": "含有文档的文件夹始终需要你自己勾选。",
+  "prefs.reviewPermanent": "已开启永久删除，因此仍会显示列表。",
+  "prefs.reviewWarn": "卸载后，RID 会把扫描到的残留直接移入隔离区，不再让你逐项确认。在隔离区保留期内可以还原。\n\n以下情况仍会显示列表：强制删除、文件夹含有文档、无法确定是否属于该程序，或程序仍在运行。\n\n要开启吗？",
 };
 
 const pt: Record<keyof typeof en, string> = {
@@ -1593,7 +1611,7 @@ const pt: Record<keyof typeof en, string> = {
   "wiz.files": "Sistema de arquivos (%s itens)",
   "wiz.registry": "Registro (%s itens)",
   "wiz.summary": "%s arquivos e pastas (%s), %s itens do Registro",
-  "wiz.uncertain": "Não selecionado: a evidência é mais fraca, confira antes de incluir",
+  "wiz.uncertain": "A evidência é mais fraca: confira antes de remover",
   "wiz.nothing": "Nenhum vestígio encontrado.",
   "wiz.procs": "Estes processos ainda estão em execução a partir da pasta do programa. Feche-os ou deixe o Rid encerrá-los:",
   "wiz.kill": "Encerrar",
@@ -2174,6 +2192,15 @@ const pt: Record<keyof typeof en, string> = {
   "ev.registration": "registrado pelo programa",
   "ev.usage_record": "registro de uso",
   "prefs.startPage": "Página exibida ao iniciar",
+  "wiz.doneUndo": "%s itens removidos. Podem ser restaurados na Quarentena.",
+  "wiz.openQuarantine": "Abrir Quarentena",
+  "prefs.review": "Sobras encontradas",
+  "prefs.reviewCertain": "Selecionar só as certas",
+  "prefs.reviewAll": "Selecionar todas",
+  "prefs.reviewAuto": "Remover sem mostrar",
+  "prefs.reviewDesc": "Pastas com documentos nunca são selecionadas automaticamente.",
+  "prefs.reviewPermanent": "A lista continua a aparecer enquanto a exclusão permanente estiver ativada.",
+  "prefs.reviewWarn": "Após uma desinstalação, o RID moverá as sobras encontradas para a Quarentena sem mostrá-las antes. Você pode restaurá-las de lá até expirarem.\n\nA lista continua a aparecer em remoções forçadas, para pastas com documentos, quando o RID não tem certeza de que algo pertence ao programa e enquanto o programa estiver em execução.\n\nAtivar?",
 };
 
 const es: Record<keyof typeof en, string> = {
@@ -2318,7 +2345,7 @@ const es: Record<keyof typeof en, string> = {
   "wiz.files": "Sistema de archivos (%s elementos)",
   "wiz.registry": "Registro (%s elementos)",
   "wiz.summary": "%s archivos y carpetas (%s), %s entradas del registro",
-  "wiz.uncertain": "Sin seleccionar: la evidencia es más débil; compruébalo antes de incluirlo",
+  "wiz.uncertain": "La evidencia es más débil: compruébalo antes de eliminarlo",
   "wiz.nothing": "No se encontraron restos.",
   "wiz.procs": "Estos procesos siguen ejecutándose desde la carpeta del programa. Ciérralos o deja que Rid los finalice:",
   "wiz.kill": "Finalizar",
@@ -2899,6 +2926,15 @@ const es: Record<keyof typeof en, string> = {
   "ev.registration": "registrado por el programa",
   "ev.usage_record": "registro de uso",
   "prefs.startPage": "Página al iniciar",
+  "wiz.doneUndo": "%s elementos eliminados. Se pueden restaurar desde Cuarentena.",
+  "wiz.openQuarantine": "Abrir Cuarentena",
+  "prefs.review": "Restos encontrados",
+  "prefs.reviewCertain": "Seleccionar solo los seguros",
+  "prefs.reviewAll": "Seleccionar todos",
+  "prefs.reviewAuto": "Eliminar sin mostrar",
+  "prefs.reviewDesc": "Las carpetas con documentos nunca se seleccionan automáticamente.",
+  "prefs.reviewPermanent": "La lista se sigue mostrando mientras la eliminación permanente esté activada.",
+  "prefs.reviewWarn": "Tras una desinstalación, RID moverá los restos encontrados a Cuarentena sin mostrarlos antes. Puedes restaurarlos desde allí hasta que caduquen.\n\nLa lista se sigue mostrando en las eliminaciones forzadas, con carpetas que contienen documentos, cuando RID no está seguro de que algo pertenezca al programa y mientras el programa siga en ejecución.\n\n¿Activarlo?",
 };
 
 const ru: Record<keyof typeof en, string> = {
@@ -3043,7 +3079,7 @@ const ru: Record<keyof typeof en, string> = {
   "wiz.files": "Файловая система (%s элементов)",
   "wiz.registry": "Реестр (%s элементов)",
   "wiz.summary": "Файлов и папок: %s (%s), записей реестра: %s",
-  "wiz.uncertain": "Не выбрано: улики слабее — проверьте, прежде чем включать",
+  "wiz.uncertain": "Улики слабее: проверьте, прежде чем удалять",
   "wiz.nothing": "Остатки не найдены.",
   "wiz.procs": "Эти процессы ещё запущены из папки программы. Закройте их сами или дайте Rid их завершить:",
   "wiz.kill": "Завершить",
@@ -3624,6 +3660,15 @@ const ru: Record<keyof typeof en, string> = {
   "ev.registration": "зарегистрировано программой",
   "ev.usage_record": "запись об использовании",
   "prefs.startPage": "Страница при запуске",
+  "wiz.doneUndo": "Удалено элементов: %s. Их можно восстановить из карантина.",
+  "wiz.openQuarantine": "Открыть карантин",
+  "prefs.review": "Найденные остатки",
+  "prefs.reviewCertain": "Выбирать только точные",
+  "prefs.reviewAll": "Выбирать все",
+  "prefs.reviewAuto": "Удалять без показа",
+  "prefs.reviewDesc": "Папки с документами никогда не выбираются автоматически.",
+  "prefs.reviewPermanent": "Пока включено безвозвратное удаление, список всё равно показывается.",
+  "prefs.reviewWarn": "После деинсталляции RID переместит найденные остатки в карантин, не показывая их. Оттуда их можно восстановить, пока не истечёт срок хранения.\n\nСписок всё равно показывается при принудительном удалении, для папок с документами, если RID не уверен, что объект относится к программе, и пока программа запущена.\n\nВключить?",
 };
 
 export type MsgKey = keyof typeof en;

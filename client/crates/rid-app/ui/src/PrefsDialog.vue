@@ -61,6 +61,16 @@ const wizard = computed(() => [
   { value: "auto" as const, label: t("prefs.wizardAuto") },
   { value: "off" as const, label: t("prefs.wizardOff") },
 ]);
+const review = computed(() => [
+  { value: "certain" as const, label: t("prefs.reviewCertain") },
+  { value: "all" as const, label: t("prefs.reviewAll") },
+  { value: "auto" as const, label: t("prefs.reviewAuto") },
+]);
+/** Removing without a look is agreed to once, when it is chosen. */
+async function setReview(mode: typeof prefs.review) {
+  if (mode === "auto" && prefs.review !== "auto" && !(await confirmBox(t("prefs.reviewWarn")))) return;
+  prefs.review = mode;
+}
 const retention = computed(() => (["7", "30", "90", "never"] as const).map((value) => ({ value, label: t(`prefs.q${value}`) })));
 
 /* Explorer's context menu: what the switch shows is what the registry says, read again after each change. */
@@ -234,6 +244,9 @@ onUnmounted(() => returnFocus?.isConnected && returnFocus.focus());
             <PrefRow :label="t('prefs.confirmUninstall')" for="pref-confirm"><input id="pref-confirm" v-model="prefs.confirmUninstall" class="switch" type="checkbox" role="switch" /></PrefRow>
             <PrefRow :label="t('prefs.quietUninstall')" for="pref-quiet"><input id="pref-quiet" v-model="prefs.quietUninstall" class="switch" type="checkbox" role="switch" /></PrefRow>
             <PrefRow :label="bare('prefs.wizard')"><RSelect v-model="prefs.wizard" :options="wizard" :label="bare('prefs.wizard')" /></PrefRow>
+            <PrefRow :label="t('prefs.review')" :desc="t(prefs.review === 'auto' && prefs.permanentDelete ? 'prefs.reviewPermanent' : 'prefs.reviewDesc')">
+              <RSelect :model-value="prefs.review" :options="review" :label="t('prefs.review')" @update:model-value="setReview" />
+            </PrefRow>
           </section>
           <section class="pref-group danger">
             <h4>{{ t("prefs.groupDelete") }}</h4>
