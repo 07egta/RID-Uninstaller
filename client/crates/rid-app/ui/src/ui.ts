@@ -54,6 +54,21 @@ export function listPlace(trigger: HTMLElement, wanted: number): Record<string, 
   };
 }
 
+export interface Toast {
+  id: number;
+  title: string;
+  text: string;
+  actions: { label: string; run: () => void }[];
+}
+
+/** The latest news that needs no answer; rendered by ToastBar, which also takes it away. */
+export const toast = ref<Toast | null>(null);
+let toasts = 0;
+export const showToast = (title: string, text: string, actions: Toast["actions"] = []) => (toast.value = { id: ++toasts, title, text, actions });
+
+/** Whether Quarantine is open. */
+export const showHistory = ref(false);
+
 /** The page Preferences is open at; `null` while it is closed. */
 export const prefsPage = ref<"general" | "list" | "uninstall" | "apps" | "ai" | null>(null);
 

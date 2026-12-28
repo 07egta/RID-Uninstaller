@@ -43,6 +43,9 @@ test("values of the wrong type or outside the choices fall back to the default",
   assert.equal(migrate({ startPage: "nowhere" }).startPage, "apps");
   assert.equal(migrate({ startPage: "all" }).startPage, "all");
   assert.equal(p.compact, false);
+  assert.equal(migrate({}).review, "certain");
+  assert.equal(migrate({ review: "everything" }).review, "certain");
+  assert.equal(migrate({ review: "auto" }).review, "auto");
   assert.equal(p.quarantine, "30");
   assert.deepEqual([p.downloadKeep, p.downloadFolder], ["never", ""]);
   assert.equal(p.ai.enabled, false);

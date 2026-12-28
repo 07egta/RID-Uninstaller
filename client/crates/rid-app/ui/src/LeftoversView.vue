@@ -5,7 +5,7 @@ import { type Orphan, type OrphanCategory, type Report, api, formatSize, localMe
 import { type MsgKey, t } from "./i18n";
 import { prefs } from "./prefs";
 import { filter, leftovers, orphanCategories, orphanChecked, refresh, refreshOrphans, spotlight } from "./store";
-import { confirmBox, showMenu } from "./ui";
+import { confirmBox, showMenu, showHistory, showToast } from "./ui";
 
 const selectedKey = ref<string | null>(null);
 const listEl = ref<HTMLElement>();
@@ -125,8 +125,13 @@ async function removeSelected() {
     // What could not be removed stays ticked for another try.
     const kept = new Set(done.log.filter((l) => !l.ok).map((l) => `${l.target.kind} ${targetText(l.target)}`));
     for (const o of items) if (!kept.has(`${o.target.kind} ${textOf(o)}`)) orphanChecked.delete(o.id);
-    resultReport.value = done;
-    resultDialog.value?.showModal();
+    if (kept.size || done.pending_reboot.length) {
+      resultReport.value = done;
+      resultDialog.value?.showModal();
+    } else {
+      const open = done.batch ? [{ label: t("wiz.openQuarantine"), run: () => void (showHistory.value = true) }] : [];
+      showToast(t("or.resultTitle"), t(done.batch ? "wiz.doneUndo" : "wiz.done", done.log.length), open);
+    }
     // The installed list may have lost a broken entry; the leftover scan is stale either way.
     await Promise.all([refresh().catch(console.error), refreshOrphans().catch(console.error)]);
     if (selectedKey.value && !leftovers.items.some((o) => o.id === selectedKey.value)) selectedKey.value = null;

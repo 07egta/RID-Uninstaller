@@ -5,9 +5,10 @@ import { report as showError } from "./actions";
 import { type App, type Leftover, type Proc, type Report, api, appIcon, formatSize, isDeclined, localMessage, localProblem, targetText } from "./api";
 import { t } from "./i18n";
 import { prefs } from "./prefs";
+import { preselected, removableUnseen } from "./review";
 import { type Run, exitText, newRun, runInOrder } from "./runs";
 import { type JobMode, sizeOf } from "./store";
-import { asking, showMenu } from "./ui";
+import { asking, showHistory, showMenu, showToast } from "./ui";
 
 const props = defineProps<{ mode: JobMode; apps: App[]; itemized?: boolean }>();
 /** `left`: the programs that were tried and are still there. */
@@ -29,6 +30,8 @@ const result = ref<Report | null>(null);
 /// Per program: can it be uninstalled without its uninstaller showing anything?
 const silent = ref<boolean[]>([]);
 let changed = false;
+/// The leftovers are searched for although a program was not uninstalled.
+let forced = props.mode === "force";
 
 /// Itemized: which programs are to be uninstalled, and what became of each.
 const chosen = ref(props.apps.map((a) => a.id));
@@ -141,6 +144,7 @@ function forceItemized() {
   procs.value = [];
   scanIds.value = all.map((r) => r.id);
   about.value = all.map((r) => r.name);
+  forced = true;
   scan();
 }
 
@@ -169,10 +173,30 @@ const scan = () =>
   guarded(async () => {
     step.value = "scanning";
     const ids = scanIds.value;
-    found.value = (await api.scanLeftovers(ids)).map((l) => ({ ...l, checked: l.certain }));
+    found.value = (await api.scanLeftovers(ids)).map((l) => ({ ...l, checked: preselected(l, prefs.review) }));
     procs.value = await api.processes(ids);
-    step.value = found.value.length ? "review" : "done";
+    if (!found.value.length) return succeed(t("wiz.nothing"));
+    if (removableUnseen(found.value, prefs.review, { permanent: prefs.permanentDelete, forced, running: procs.value.length > 0 })) return finish();
+    step.value = "review";
   });
+
+/** Nothing left to read or decide: the wizard closes and a toast says how it went. */
+function succeed(text: string, report?: Report) {
+  const [name, file] = [label.value, first.value];
+  close();
+  showToast(name, text, [
+    ...(report?.batch ? [{ label: t("wiz.openQuarantine"), run: () => void (showHistory.value = true) }] : []),
+    ...(report ? [{ label: t("wiz.saveLog"), run: () => void saveLog(name, file, report) }] : []),
+  ]);
+}
+
+/** Failures and what waits for a restart stay on screen until they are closed. */
+function show(report: Report) {
+  result.value = report;
+  changed = true;
+  if (failures.value.length || report.pending_reboot.length) step.value = "done";
+  else succeed(t(report.batch ? "wiz.doneUndo" : "wiz.done", report.log.length), report);
+}
 
 const kill = () =>
   guarded(async () => {
@@ -186,17 +210,13 @@ const finish = () =>
   guarded(async () => {
     step.value = "removing";
     const targets = found.value.filter((l) => l.checked).map((l) => l.target);
-    result.value = await api.removeLeftovers(label.value, scanIds.value, targets, prefs.permanentDelete);
-    changed = true;
-    step.value = "done";
+    show(await api.removeLeftovers(label.value, scanIds.value, targets, prefs.permanentDelete));
   });
 
 const removeEntries = () =>
   guarded(async () => {
     step.value = "removing";
-    result.value = await api.removeEntries(label.value, props.apps.map((a) => a.id));
-    changed = true;
-    step.value = "done";
+    show(await api.removeEntries(label.value, props.apps.map((a) => a.id)));
   });
 
 function confirm() {
@@ -215,6 +235,7 @@ function confirm() {
 
 function forceFailed() {
   scanIds.value = [...scanIds.value, ...failed.value.map((a) => a.id)];
+  forced = true;
   scan();
 }
 
@@ -228,12 +249,12 @@ function setGroup(items: { checked: boolean }[], checked: boolean) {
   for (const item of items) item.checked = checked;
 }
 
-async function saveLog() {
-  const path = await save({ defaultPath: `${first.value}_UninstallLog.log`, filters: [{ name: t("wiz.logFilter"), extensions: ["log", "txt"] }] });
-  if (!path || !result.value) return;
-  const lines = result.value.log.map((l) => `${l.ok ? "OK    " : "FAILED"} ${l.target.kind.padEnd(9)} ${targetText(l.target)}  (${l.message})`);
-  const pending = result.value.pending_reboot.map((p) => `REBOOT ${p}`);
-  api.saveTextFile(path, [label.value, new Date().toISOString(), "", ...lines, ...pending, ""].join("\r\n")).catch(showError);
+async function saveLog(name: string, file: string, report: Report) {
+  const path = await save({ defaultPath: `${file}_UninstallLog.log`, filters: [{ name: t("wiz.logFilter"), extensions: ["log", "txt"] }] });
+  if (!path) return;
+  const lines = report.log.map((l) => `${l.ok ? "OK    " : "FAILED"} ${l.target.kind.padEnd(9)} ${targetText(l.target)}  (${l.message})`);
+  const pending = report.pending_reboot.map((p) => `REBOOT ${p}`);
+  api.saveTextFile(path, [name, new Date().toISOString(), "", ...lines, ...pending, ""].join("\r\n")).catch(showError);
 }
 
 async function exportXml() {
@@ -427,8 +448,7 @@ onMounted(() =>
     </template>
 
     <template v-else>
-      <p v-if="!result" role="status">{{ t("wiz.nothing") }}</p>
-      <template v-else>
+      <template v-if="result">
         <p role="status">{{ t("wiz.done", result.log.length - failures.length) }}</p>
         <div v-if="failures.length" class="notice" role="alert">
           <p>{{ t("wiz.doneFailed", failures.length) }}</p>
@@ -445,7 +465,7 @@ onMounted(() =>
         <p v-if="result.batch" class="note">{{ t("wiz.undo") }}</p>
       </template>
       <div class="dialog-buttons">
-        <button v-if="result" type="button" class="btn" @click="saveLog">{{ t("wiz.saveLog") }}</button>
+        <button v-if="result" type="button" class="btn" @click="saveLog(label, first, result)">{{ t("wiz.saveLog") }}</button>
         <span class="spacer"></span>
         <button type="button" class="btn primary" autofocus @click="close">{{ t("btn.close") }}</button>
       </div>
