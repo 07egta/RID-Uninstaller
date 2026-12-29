@@ -46,6 +46,7 @@ const themes = computed(() => [
   { value: "auto" as const, label: t("prefs.schemeAuto") },
   { value: "light" as const, label: t("prefs.schemeLight") },
   { value: "dark" as const, label: t("prefs.schemeDark") },
+  { value: "catppuccin-frappe" as const, label: t("prefs.schemeCatppuccinFrappe") },
 ]);
 const zoomOptions = zoomLevels.map((value) => ({ value, label: `${value}%` }));
 const fonts = ref<InstalledFont[]>([]);

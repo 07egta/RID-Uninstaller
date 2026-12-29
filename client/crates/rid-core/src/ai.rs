@@ -643,6 +643,7 @@ mod tests {
         // What is left to the provider is not mentioned.
         assert_eq!(sent.as_object().unwrap().keys().collect::<Vec<_>>(), ["messages", "model"]);
         assert_eq!(language_name("fr"), "French");
+        assert_eq!(language_name("ja"), "Japanese");
     }
 
     #[test]
