@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::Serialize;
 
@@ -141,8 +141,7 @@ fn forms(path: &Path) -> Vec<String> {
 /// The folder a program is installed in. Shared places (Program Files itself, a drive) say
 /// nothing about ownership and are left out.
 fn folders_of(app: &App, roots: &Roots) -> Vec<String> {
-    let dir = if app.install_location.is_empty() { scan::uninstaller_dir(app) } else { Some(PathBuf::from(&app.install_location)) };
-    match dir {
+    match scan::own_dir(app) {
         Some(dir) if safety::check_path(&safety::resolve(&dir), roots, &[]).is_ok() => forms(&dir),
         _ => Vec::new(),
     }
@@ -185,6 +184,8 @@ fn store_app<'a>(item: &str, all: &'a [App]) -> Option<&'a App> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
     use crate::testutil::Sandbox;
 

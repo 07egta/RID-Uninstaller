@@ -138,6 +138,8 @@ export const api = {
   openRegistry: (keyPath: string) => invoke<void>("open_registry", { keyPath }),
   systemTool: (name: string) => invoke<void>("system_tool", { name }),
   installedFonts: () => invoke<InstalledFont[]>("installed_fonts"),
+  /** In percent. The smallest window size follows it. */
+  setZoom: (percent: number) => invoke<void>("set_zoom", { percent }),
   loadPrefs: () => invoke<Record<string, unknown> | null>("load_prefs"),
   savePrefs: (prefs: unknown) => invoke<void>("save_prefs", { prefs }),
   aiKeySaved: () => invoke<boolean>("ai_key_saved"),

@@ -107,6 +107,11 @@ function onFocusOut(e: FocusEvent) {
   if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) close();
 }
 
+/** A press on the scroll bar would take the focus out of the list, which closes it. */
+function keepFocus(e: MouseEvent) {
+  if (e.target !== searchBox.value) e.preventDefault();
+}
+
 onUnmounted(close);
 </script>
 
@@ -131,7 +136,7 @@ onUnmounted(close);
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" /></svg>
     </button>
     <Transition name="pop">
-      <div v-if="open" ref="popup" class="select-list" :class="{ searchable: searchLabel }" :style="place">
+      <div v-if="open" ref="popup" class="select-list" :class="{ searchable: searchLabel }" :style="place" @mousedown="keepFocus">
         <div v-if="searchLabel" class="select-search">
           <input
             ref="searchBox"
