@@ -37,8 +37,9 @@ test("an empty provider stays off, an explicit switch wins", () => {
 });
 
 test("values of the wrong type or outside the choices fall back to the default", () => {
-  const p = migrate({ lang: "fr", theme: 3, compact: "yes", quarantine: "1", downloadKeep: "0", downloadFolder: 5, ai: { enabled: "on" } });
+  const p = migrate({ lang: "de", theme: 3, compact: "yes", quarantine: "1", downloadKeep: "0", downloadFolder: 5, ai: { enabled: "on" } });
   assert.equal(p.lang, "auto");
+  assert.equal(migrate({ lang: "fr" }).lang, "fr");
   assert.equal(p.theme, "auto");
   assert.equal(migrate({ startPage: "nowhere" }).startPage, "apps");
   assert.equal(migrate({ startPage: "all" }).startPage, "all");
