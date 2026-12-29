@@ -550,7 +550,7 @@ fn start(parent: isize) -> Result<Conn, String> {
     use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
     use windows::core::{HSTRING, PCWSTR, w};
 
-    let name = pipe::new_name();
+    let name = pipe::new_name().map_err(err)?;
     let listener = pipe::Listener::create(&name).map_err(err)?;
     let exe = std::env::current_exe().map_err(err)?;
     let file = HSTRING::from(exe.as_os_str());

@@ -215,6 +215,9 @@ struct TraceResult {
 /// window as `trace-event`; the recording stays with the administrator side until it is saved or reverted.
 #[tauri::command(async)]
 fn trace_run(app: tauri::AppHandle, state: State, path: String, arguments: String) -> CmdResult<TraceResult> {
+    if path.contains('"') || path.chars().any(char::is_control) {
+        return Err("invalid setup file path".into());
+    }
     if !Path::new(&path).is_file() {
         return Err(format!("no such file: {path}"));
     }
