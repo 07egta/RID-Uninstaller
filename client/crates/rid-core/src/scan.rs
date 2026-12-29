@@ -2,11 +2,9 @@
 //! this one program, and has already passed the `safety` checks.
 
 use std::fs;
-use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT;
 use winreg::RegKey;
 use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_64KEY};
 
@@ -77,20 +75,17 @@ fn is_document(path: &Path) -> bool {
     path.extension().and_then(|x| x.to_str()).is_some_and(|x| DOCUMENTS.contains(&x.to_ascii_lowercase().as_str()))
 }
 
-/// Bytes and document count under `dir`. Links and NTFS junctions are not followed.
+/// Bytes and document count under `dir`. Links are not followed.
 fn measure(dir: &Path) -> (u64, u32) {
     let Ok(entries) = fs::read_dir(dir) else { return (0, 0) };
-    entries.flatten().fold((0, 0), |(bytes, docs), e| {
-        let Ok(meta) = fs::symlink_metadata(e.path()) else { return (bytes, docs) };
-        if meta.file_type().is_symlink() || (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0) != 0 {
-            return (bytes, docs);
-        }
-        if meta.is_dir() {
+    entries.flatten().fold((0, 0), |(bytes, docs), e| match e.file_type() {
+        Ok(t) if t.is_symlink() => (bytes, docs),
+        Ok(t) if t.is_dir() => {
             let (b, d) = measure(&e.path());
             (bytes + b, docs + d)
-        } else {
-            (bytes + meta.len(), docs + u32::from(is_document(&e.path())))
         }
+        Ok(_) => (bytes + e.metadata().map(|m| m.len()).unwrap_or(0), docs + u32::from(is_document(&e.path()))),
+        Err(_) => (bytes, docs),
     })
 }
 

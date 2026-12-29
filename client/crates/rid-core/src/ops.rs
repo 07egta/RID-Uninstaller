@@ -3,14 +3,13 @@
 
 use std::fs;
 use std::io;
-use std::os::windows::fs::MetadataExt;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_REPARSE_POINT, MOVEFILE_DELAY_UNTIL_REBOOT, MoveFileExW};
+use windows::Win32::Storage::FileSystem::{MOVEFILE_DELAY_UNTIL_REBOOT, MoveFileExW};
 use windows::core::{HSTRING, PCWSTR};
 use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_ALL_ACCESS, KEY_READ, KEY_WOW64_64KEY};
 use winreg::{RegKey, RegValue};
@@ -286,17 +285,11 @@ fn delete_on_reboot(path: &Path) -> bool {
     unsafe { MoveFileExW(&HSTRING::from(path.as_os_str()), PCWSTR::null(), MOVEFILE_DELAY_UNTIL_REBOOT) }.is_ok()
 }
 
-/// On Windows `FileType::is_symlink()` is false for directory junctions (`mklink /J`), so check the
-/// reparse-point attribute as well before descending into a directory.
-fn is_reparse_point(meta: &fs::Metadata) -> bool {
-    meta.file_type().is_symlink() || (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0) != 0
-}
-
 /// Moves `from` to `to`. When a folder cannot be moved whole because something inside is in
 /// use, everything movable is moved and the rest is queued for deletion at restart.
 fn move_tree(from: &Path, to: &Path, pending: &mut Vec<String>) -> io::Result<()> {
     let whole = fs::rename(from, to);
-    let is_real_dir = fs::symlink_metadata(from).is_ok_and(|m| m.is_dir() && !is_reparse_point(&m));
+    let is_real_dir = fs::symlink_metadata(from).is_ok_and(|m| m.is_dir() && !m.file_type().is_symlink());
     let Err(error) = whole else { return Ok(()) };
     if !is_real_dir {
         // In use: Windows carries out the same move at the next restart, so the file ends
@@ -689,7 +682,7 @@ fn plain_file(name: &str) -> io::Result<()> {
 /// Deletes everything under `path` that lets itself be deleted and returns what is left,
 /// children before the folders that hold them. A file some program has loaded is the usual reason.
 fn delete_what_can_go(path: &Path, left: &mut Vec<PathBuf>) {
-    let is_dir = fs::symlink_metadata(path).is_ok_and(|m| m.is_dir() && !is_reparse_point(&m));
+    let is_dir = fs::symlink_metadata(path).is_ok_and(|m| m.is_dir() && !m.file_type().is_symlink());
     if is_dir {
         for entry in fs::read_dir(path).into_iter().flatten().flatten() {
             delete_what_can_go(&entry.path(), left);
