@@ -42,7 +42,7 @@
 .btn.danger {
   border-color: transparent;
   background: var(--danger);
-  color: #fff;
+  color: var(--on-danger, #fff);
 }
 
 .btn.danger:hover:not(:disabled) {
@@ -1051,12 +1051,21 @@ input.switch[type="checkbox"] {
   --knob: #c8cad0;
 }
 
+:root[data-theme="catppuccin-frappe"] input.switch[type="checkbox"] {
+  --track: #51576d;
+  --knob: #c6d0f5;
+}
+
 input.switch[type="checkbox"]:hover:not(:disabled, :checked) {
   --track: rgb(0 0 0 / 28%);
 }
 
 :root[data-theme="dark"] input.switch[type="checkbox"]:hover:not(:disabled, :checked) {
   --track: rgb(255 255 255 / 25%);
+}
+
+:root[data-theme="catppuccin-frappe"] input.switch[type="checkbox"]:hover:not(:disabled, :checked) {
+  --track: #626880;
 }
 
 input.switch[type="checkbox"]::before {
@@ -1118,6 +1127,10 @@ input.switch[type="checkbox"]:checked::before {
 
 :root[data-theme="dark"] .segmented::before {
   background: #34363c;
+}
+
+:root[data-theme="catppuccin-frappe"] .segmented::before {
+  background: #51576d;
 }
 
 .segmented button {

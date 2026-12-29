@@ -7,7 +7,7 @@ export const fontSizes = ["12", "13", "14", "15", "16"] as const;
 
 export const defaults = {
   lang: "auto" as "auto" | "en" | "zh" | "pt" | "es" | "ru" | "fr",
-  theme: "auto" as "auto" | "light" | "dark",
+  theme: "auto" as "auto" | "light" | "dark" | "catppuccin-frappe",
   fontFamily: "default",
   fontSize: "13" as (typeof fontSizes)[number],
   zoom: "100" as (typeof zoomLevels)[number],
@@ -86,7 +86,7 @@ export type Prefs = typeof defaults;
 /** Values a setting may take; anything else in the file falls back to the default. */
 const choices: Partial<Record<keyof Prefs, readonly string[]>> = {
   lang: ["auto", "en", "zh", "pt", "es", "ru", "fr"],
-  theme: ["auto", "light", "dark"],
+  theme: ["auto", "light", "dark", "catppuccin-frappe"],
   fontSize: fontSizes,
   zoom: zoomLevels,
   startPage: ["all", "apps", "system", "hidden", "store", "recent", "updates", "startup", "leftovers"],
