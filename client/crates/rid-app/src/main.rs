@@ -53,6 +53,7 @@ struct AppState {
     own_update: OwnUpdate,
     /// The newest size-measuring pass; older ones stop when they see a newer number.
     sizing: AtomicU64,
+    smallest: Mutex<Smallest>,
 }
 
 type State<'a> = tauri::State<'a, AppState>;
@@ -1361,6 +1362,83 @@ fn saved_place() -> Option<WindowPlace> {
     serde_json::from_slice(&fs::read(window_file()).ok()?).ok()
 }
 
+/// The smallest size the window may have. It grows with the interface zoom, or the page would have
+/// less room than its layout needs.
+struct Smallest {
+    zoom: f64,
+    /// What the window was last told; at first the size in tauri.conf.json.
+    applied: Option<(f64, f64)>,
+}
+
+impl Default for Smallest {
+    fn default() -> Self {
+        Smallest { zoom: 1.0, applied: None }
+    }
+}
+
+/// `base` at `zoom`, but never more than the `screen` has room for. A smaller zoom keeps `base`.
+fn smallest_size(base: (f64, f64), zoom: f64, screen: (f64, f64)) -> (f64, f64) {
+    let side = |base: f64, screen: f64| (base * zoom.max(1.0)).round().min(screen.floor()).max(base);
+    (side(base.0, screen.0), side(base.1, screen.1))
+}
+
+/// Tells the window its smallest size if that has changed. Doing so ends the maximized state, so a maximized
+/// or minimized window is told once it is back to normal, by the event for its new size.
+fn fit_smallest(window: &tauri::Window) {
+    if window.is_maximized().unwrap_or(true) || window.is_minimized().unwrap_or(true) {
+        return;
+    }
+    let config = window.app_handle().config();
+    let Some(base) = config.app.windows.first().and_then(|w| w.min_width.zip(w.min_height)) else { return };
+    let (Ok(Some(monitor)), Ok(at), Ok(size), Ok(outer)) =
+        (window.current_monitor(), window.outer_position(), window.inner_size(), window.outer_size())
+    else {
+        return;
+    };
+    let (scale, area) = (monitor.scale_factor(), *monitor.work_area());
+    // The limits are for the page; the border around it needs room as well.
+    let room = |area: u32, outer: u32, inner: u32| f64::from(area.saturating_sub(outer.saturating_sub(inner))) / scale;
+    let screen = (room(area.size.width, outer.width, size.width), room(area.size.height, outer.height, size.height));
+    let state = window.state::<AppState>();
+    let (width, height) = {
+        let Ok(mut smallest) = state.smallest.lock() else { return };
+        let wanted = smallest_size(base, smallest.zoom, screen);
+        if smallest.applied.unwrap_or(base) == wanted {
+            return;
+        }
+        smallest.applied = Some(wanted);
+        wanted
+    };
+    let _ = window.set_min_size(Some(tauri::LogicalSize::new(width, height)));
+    // The limit only holds for dragging the border: a window that is too small now is made larger here,
+    // and moved if it would reach past the edge of the screen.
+    let grown = |min: f64, inner: u32| ((min * scale).round() as i32 - inner as i32).max(0);
+    let (wider, taller) = (grown(width, size.width), grown(height, size.height));
+    if (wider, taller) == (0, 0) {
+        return;
+    }
+    let _ = window.set_size(tauri::PhysicalSize::new(size.width + wider as u32, size.height + taller as u32));
+    let shift = |at: i32, length: u32, more: i32, start: i32, room: u32| {
+        if more == 0 { at } else { at.min(start + room as i32 - length as i32 - more).max(start) }
+    };
+    let to = tauri::PhysicalPosition::new(
+        shift(at.x, outer.width, wider, area.position.x, area.size.width),
+        shift(at.y, outer.height, taller, area.position.y, area.size.height),
+    );
+    if to != at {
+        let _ = window.set_position(to);
+    }
+}
+
+/// Zooms the page, with room for it first.
+#[tauri::command]
+fn set_zoom(window: tauri::WebviewWindow, state: State, percent: f64) -> CmdResult {
+    let zoom = percent.clamp(50.0, 300.0) / 100.0;
+    state.smallest.lock().map_err(err)?.zoom = zoom;
+    fit_smallest(&window.as_ref().window());
+    window.set_zoom(zoom).map_err(err)
+}
+
 /// Puts the window where it was when it was last closed, unless no screen shows that place any more.
 fn restore_window(window: &tauri::WebviewWindow) {
     let Some(place) = saved_place() else { return };
@@ -1374,6 +1452,7 @@ fn restore_window(window: &tauri::WebviewWindow) {
         let _ = window.set_size(tauri::PhysicalSize::new(place.width, place.height));
         let _ = window.set_position(tauri::PhysicalPosition::new(place.x, place.y));
     }
+    fit_smallest(&window.as_ref().window());
     if place.maximized {
         let _ = window.maximize();
     }
@@ -1460,6 +1539,9 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
+                fit_smallest(window);
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 let state = window.state::<AppState>();
                 if state.activity().is_some() && !state.quitting.load(Ordering::Relaxed) {
@@ -1487,8 +1569,15 @@ fn main() {
                         });
                     }
                 }
+                let prefs = read_prefs();
+                // The page asks for its zoom only once it has loaded; the window gets its size now.
+                if let Some(percent) = prefs.get("zoom").and_then(Value::as_str).and_then(|z| z.parse::<f64>().ok())
+                    && let Ok(mut smallest) = app.state::<AppState>().smallest.lock()
+                {
+                    smallest.zoom = percent.clamp(50.0, 300.0) / 100.0;
+                }
                 restore_window(&window);
-                let dark = match read_prefs().get("theme").and_then(Value::as_str) {
+                let dark = match prefs.get("theme").and_then(Value::as_str) {
                     Some("dark") => true,
                     Some("light") => false,
                     _ => window.theme().is_ok_and(|t| t == tauri::Theme::Dark),
@@ -1520,6 +1609,7 @@ fn main() {
             update_outcome,
             system_tool,
             installed_fonts,
+            set_zoom,
             load_prefs,
             save_prefs,
             ai_key_saved,
@@ -1578,6 +1668,16 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_smallest_window_grows_with_the_zoom_as_far_as_the_screen_allows() {
+        let at = |zoom, screen| smallest_size((620.0, 440.0), zoom, screen);
+        assert_eq!(at(1.0, (1920.0, 1040.0)), (620.0, 440.0));
+        assert_eq!(at(1.5, (1920.0, 1040.0)), (930.0, 660.0));
+        assert_eq!(at(0.8, (1920.0, 1040.0)), (620.0, 440.0), "a smaller zoom keeps the usual size");
+        assert_eq!(at(1.5, (910.7, 480.0)), (910.0, 480.0), "no larger than the screen");
+        assert_eq!(at(1.5, (600.0, 400.0)), (620.0, 440.0), "never below the usual size");
+    }
 
     #[test]
     fn what_is_dropped_on_the_icon_is_looked_up() {

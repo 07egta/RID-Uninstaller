@@ -36,6 +36,13 @@ pub(crate) fn vdf_pairs(text: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// The folder a manifest names below `steamapps\common`. A damaged manifest can leave the name empty or
+/// lead elsewhere; joined as it is, that would make the folder of all games the folder of this one.
+fn steam_game_dir(library: &Path, installdir: &str) -> Option<PathBuf> {
+    let plain = |part: &str| !part.trim_end_matches(['.', ' ']).is_empty() && !part.contains(':');
+    installdir.split(['\\', '/']).all(plain).then(|| library.join("steamapps").join("common").join(installdir))
+}
+
 fn steam_app(manifest: &str, library: &Path, steam_exe: &Path) -> Option<App> {
     let pairs = vdf_pairs(manifest);
     let get = |key: &str| pairs.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)).map(|(_, v)| v.as_str());
@@ -46,7 +53,7 @@ fn steam_app(manifest: &str, library: &Path, steam_exe: &Path) -> Option<App> {
         source: Source::Steam,
         install_date: get("LastUpdated").and_then(|s| s.parse::<u64>().ok()).filter(|&s| s > 0).map(date_from_unix),
         size_kb: get("SizeOnDisk").and_then(|s| s.parse::<u64>().ok()).filter(|&b| b > 0).map(|b| b.div_ceil(1024)),
-        install_location: library.join("steamapps").join("common").join(get("installdir")?).to_string_lossy().into_owned(),
+        install_location: steam_game_dir(library, get("installdir")?).map(|d| d.to_string_lossy().into_owned()).unwrap_or_default(),
         // Steam shows its own confirmation and removes the game itself.
         uninstall_string: format!("\"{}\" steam://uninstall/{appid}", steam_exe.display()),
         ..App::default()
@@ -55,9 +62,12 @@ fn steam_app(manifest: &str, library: &Path, steam_exe: &Path) -> Option<App> {
 
 /// Where Steam keeps the record of an installed game; it disappears when the game is removed.
 pub fn steam_manifest(app: &App) -> Option<PathBuf> {
-    let appid = app.id.strip_prefix("STEAM:")?;
-    let steamapps = Path::new(&app.install_location).parent()?.parent()?;
-    Some(steamapps.join(format!("appmanifest_{appid}.acf")))
+    let file = format!("appmanifest_{}.acf", app.id.strip_prefix("STEAM:")?);
+    if app.install_location.is_empty() {
+        return steam_libraries().into_iter().map(|l| l.join("steamapps").join(&file)).find(|m| m.is_file());
+    }
+    let is_steamapps = |dir: &&Path| dir.file_name().is_some_and(|n| n.eq_ignore_ascii_case("steamapps"));
+    Some(Path::new(&app.install_location).ancestors().skip(1).find(is_steamapps)?.join(file))
 }
 
 fn steam_root() -> Option<PathBuf> {
@@ -232,6 +242,20 @@ mod tests {
         assert!(app.icon.is_empty());
         assert_eq!((app.size_kb, app.install_date.as_deref()), (Some(2), Some("2026-07-13")));
         assert_eq!(steam_manifest(&app).unwrap(), Path::new(r"D:\Games\SteamLibrary\steamapps\appmanifest_228980.acf"));
+    }
+
+    #[test]
+    fn a_manifest_without_a_proper_folder_gives_no_location() {
+        let read = |dir: &str| {
+            let manifest = MANIFEST.replace("Steamworks Shared", dir);
+            steam_app(&manifest, Path::new(r"D:\L"), Path::new(r"C:\Steam\steam.exe")).unwrap()
+        };
+        for bad in ["", " ", ".", "..", "...", r"..\\..", r"Game\\..", r"\\Game", r"Game\\", "/", "C:", r"C:\\Windows"] {
+            assert_eq!(read(bad).install_location, "", "{bad:?}");
+        }
+        let nested = read(r"Studio\\Game");
+        assert_eq!(nested.install_location, r"D:\L\steamapps\common\Studio\Game");
+        assert_eq!(steam_manifest(&nested).unwrap(), Path::new(r"D:\L\steamapps\appmanifest_228980.acf"));
     }
 
     #[test]

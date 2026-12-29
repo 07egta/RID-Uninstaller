@@ -3956,7 +3956,7 @@ const fr: Record<keyof typeof en, string> = {
   "tr.noEntry": "Aucune nouvelle entrée n'est apparue dans la liste des programmes installés. Si l'installation a réussi, indiquez son nom ici pour l'ajouter à la liste\u00a0:",
   "tr.save": "Enregistrer",
   "tr.discard": "Ne pas enregistrer",
-  "tr.revert": "Rétablir",
+  "tr.revert": "Ne pas enregistrer et rétablir",
   "tr.revertInfo": "Rétablir supprime les fichiers et les entrées du Registre créés pendant ce suivi.",
   "tr.setupFilter": "Fichiers d'installation",
   "tr.created": "Création de fichier",

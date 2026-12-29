@@ -209,6 +209,10 @@ pub fn check_path(path: &Path, roots: &Roots, other_programs: &[PathBuf]) -> Res
             return Err(Denied::Protected);
         }
     }
+    // The folders of all games in a Steam library, on whatever drive it is.
+    if p.ends_with(r"\steamapps") || p.ends_with(r"\steamapps\common") {
+        return Err(Denied::Protected);
+    }
     if norm(&roots.windows).is_some_and(|w| within(&p, &w)) {
         return Err(Denied::Protected);
     }
@@ -411,6 +415,14 @@ pub(crate) mod tests {
         for bad in [r"D:\Program Files (x86)", r"D:\Program Files", r"E:\PROGRAM FILES\", r"D:\Program Files (x86)."] {
             assert_eq!(path(bad, &[]), Err(Denied::Protected), "{bad}");
         }
+    }
+
+    #[test]
+    fn the_folder_of_all_steam_games_is_protected() {
+        for bad in [r"D:\SteamLibrary\steamapps\common", r"C:\Program Files (x86)\Steam\SteamApps\Common\", r"D:\SteamLibrary\steamapps"] {
+            assert_eq!(path(bad, &[]), Err(Denied::Protected), "{bad}");
+        }
+        assert_eq!(path(r"D:\SteamLibrary\steamapps\common\Portal 2", &[]), Ok(()));
     }
 
     /// Reported against Geek Uninstaller: `AppData\Roaming\Microsoft` was wiped.

@@ -21,7 +21,12 @@ pub fn installed() -> windows::core::Result<Vec<FontFamily>> {
         let collection = collection.ok_or_else(windows::core::Error::empty)?;
         let mut families = BTreeMap::new();
         for index in 0..collection.GetFontFamilyCount() {
-            let strings = collection.GetFontFamily(index)?.GetFamilyNames()?;
+            let family = collection.GetFontFamily(index)?;
+            // Wingdings and its like have pictures where the letters are: the interface would be unreadable.
+            if family.GetFont(0).is_ok_and(|font| font.IsSymbolFont().as_bool()) {
+                continue;
+            }
+            let strings = family.GetFamilyNames()?;
             let mut names = BTreeMap::new();
             for i in 0..strings.GetCount() {
                 let mut locale = vec![0; strings.GetLocaleNameLength(i)? as usize + 1];
@@ -50,6 +55,8 @@ mod tests {
     fn reads_installed_families_with_usable_names() {
         let fonts = installed().unwrap();
         assert!(!fonts.is_empty());
+        assert!(fonts.iter().any(|font| font.name == "Segoe UI"));
+        assert!(!fonts.iter().any(|font| ["Wingdings", "Webdings", "Symbol", "Marlett"].contains(&font.name.as_str())));
         assert!(fonts.windows(2).all(|pair| pair[0].name < pair[1].name));
         assert!(fonts.iter().all(|font| font.names.values().any(|name| name == &font.name)));
     }
