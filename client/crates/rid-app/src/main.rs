@@ -1580,12 +1580,10 @@ fn main() {
                     smallest.zoom = percent.clamp(50.0, 300.0) / 100.0;
                 }
                 restore_window(&window);
-                let dark = match prefs.get("theme").and_then(Value::as_str) {
-                    Some("dark") => true,
-                    Some("light") => false,
-                    _ => window.theme().is_ok_and(|t| t == tauri::Theme::Dark),
-                };
-                let (r, g, b) = if dark { (0x10, 0x11, 0x13) } else { (0xfc, 0xfc, 0xfd) };
+                let (r, g, b) = theme_background(
+                    prefs.get("theme").and_then(Value::as_str),
+                    window.theme().is_ok_and(|t| t == tauri::Theme::Dark),
+                );
                 let _ = window.set_background_color(Some(tauri::window::Color(r, g, b, 255)));
                 let _ = window.show();
             }
@@ -1668,9 +1666,31 @@ fn main() {
         .expect("failed to start Rid Uninstaller");
 }
 
+fn theme_background(theme: Option<&str>, system_dark: bool) -> (u8, u8, u8) {
+    match theme {
+        Some("catppuccin-frappe") => (0x30, 0x34, 0x46),
+        Some("dark") => (0x10, 0x11, 0x13),
+        Some("light") => (0xfc, 0xfc, 0xfd),
+        _ if system_dark => (0x10, 0x11, 0x13),
+        _ => (0xfc, 0xfc, 0xfd),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn theme_background_matches_configured_palette() {
+        assert_eq!(theme_background(Some("catppuccin-frappe"), false), (0x30, 0x34, 0x46));
+        assert_eq!(theme_background(Some("catppuccin-frappe"), true), (0x30, 0x34, 0x46));
+        assert_eq!(theme_background(Some("dark"), false), (0x10, 0x11, 0x13));
+        assert_eq!(theme_background(Some("light"), true), (0xfc, 0xfc, 0xfd));
+        assert_eq!(theme_background(Some("auto"), true), (0x10, 0x11, 0x13));
+        assert_eq!(theme_background(Some("auto"), false), (0xfc, 0xfc, 0xfd));
+        assert_eq!(theme_background(None, true), (0x10, 0x11, 0x13));
+        assert_eq!(theme_background(None, false), (0xfc, 0xfc, 0xfd));
+    }
 
     #[test]
     fn the_smallest_window_grows_with_the_zoom_as_far_as_the_screen_allows() {

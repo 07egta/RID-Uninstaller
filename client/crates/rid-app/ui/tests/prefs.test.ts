@@ -41,6 +41,8 @@ test("values of the wrong type or outside the choices fall back to the default",
   assert.equal(p.lang, "auto");
   assert.equal(migrate({ lang: "fr" }).lang, "fr");
   assert.equal(p.theme, "auto");
+  assert.equal(migrate({ theme: "catppuccin-frappe" }).theme, "catppuccin-frappe");
+  assert.equal(migrate({ theme: "unknown" }).theme, "auto");
   assert.equal(migrate({ startPage: "nowhere" }).startPage, "apps");
   assert.equal(migrate({ startPage: "all" }).startPage, "all");
   assert.equal(p.compact, false);

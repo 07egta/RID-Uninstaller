@@ -54,6 +54,33 @@
   --shadow: 0 0 0 1px rgb(255 255 255 / 8%), 0 18px 60px rgb(0 0 0 / 60%);
 }
 
+:root[data-theme="catppuccin-frappe"] {
+  color-scheme: dark;
+  background: var(--bg);
+  /* Official Catppuccin Frappé palette (https://catppuccin.com/palette/) with Mauve accent. */
+  --bg: #303446;
+  --side: #292c3c;
+  --surface: #414559;
+  --border: rgb(198 208 245 / 10%);
+  --border-strong: rgb(198 208 245 / 18%);
+  --text: #c6d0f5;
+  --muted: #a5adce;
+  --faint: #838ba7;
+  --hover: rgb(198 208 245 / 6%);
+  --active: rgb(198 208 245 / 11%);
+  --accent: #ca9ee6;
+  --accent-hover: #babbf1;
+  --accent-soft: rgb(202 158 230 / 22%);
+  --on-accent: #232634;
+  --pick: #8caaee;
+  --on-pick: #232634;
+  --danger: #e78284;
+  --on-danger: #232634;
+  --ok: #a6d189;
+  --warn: #e5c890;
+  --shadow: 0 0 0 1px rgb(198 208 245 / 10%), 0 18px 60px rgb(35 38 52 / 65%);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -611,7 +638,7 @@ a {
   place-content: center;
   border-radius: 6px;
   background: var(--pick);
-  color: #fff;
+  color: var(--on-pick, #fff);
   opacity: 0;
   scale: 0.6;
   transition:
@@ -1246,4 +1273,9 @@ mark {
 .window-buttons button.close:hover {
   background: #e5484d;
   color: #fff;
+}
+
+:root[data-theme="catppuccin-frappe"] .window-buttons button.close:hover {
+  background: var(--danger);
+  color: var(--on-danger);
 }
