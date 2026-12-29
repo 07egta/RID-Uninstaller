@@ -642,15 +642,7 @@ const SECRET_NAMES: [&str; 9] = ["token", "password", "passwd", "secret", "apike
 /// secrets, and the user's name in paths.
 fn redact(text: &str) -> String {
     let words: Vec<String> = text.split(' ').map(redact_word).collect();
-    let mut out = words.join(" ");
-    if let Some(profile) = std::env::var("USERPROFILE").ok().filter(|p| p.len() > 3) {
-        // ASCII case folding keeps every byte position, so an index into one is an index into the other.
-        let needle = profile.to_ascii_lowercase();
-        while let Some(at) = out.to_ascii_lowercase().find(&needle) {
-            out.replace_range(at..at + needle.len(), "%USERPROFILE%");
-        }
-    }
-    out
+    crate::facts::redact(&words.join(" "))
 }
 
 fn redact_word(word: &str) -> String {

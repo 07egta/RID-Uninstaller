@@ -872,11 +872,11 @@ fn collect_services(roots: &Roots, index: &mut Index, raw: &mut Vec<Structural>,
         if kind & 0xF != 0 || kind & 0x30 == 0 {
             continue;
         }
-        let image: String = key.get_value("ImagePath").unwrap_or_default();
+        let image = crate::inventory::reg_text(&key, "ImagePath");
         if image.trim().is_empty() {
             continue;
         }
-        let display: String = key.get_value("DisplayName").unwrap_or_default();
+        let display = crate::inventory::reg_text(&key, "DisplayName");
         let Some(exe) = clean_exe(&image, roots) else { continue };
         let exe_path = Path::new(&exe);
         if fs::symlink_metadata(exe_path).is_ok() {

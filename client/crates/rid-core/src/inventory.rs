@@ -230,14 +230,32 @@ fn fill_msi_locations(apps: &mut [App], files: &ComponentFiles) {
     }
 }
 
+/// A text value as Windows itself shows it: up to the first NUL. Some installers write their whole
+/// buffer, and what follows the NUL is not part of the text.
+pub(crate) fn reg_text(key: &RegKey, name: &str) -> String {
+    let raw: String = key.get_value(name).unwrap_or_default();
+    raw.split('\0').next().unwrap_or_default().trim().to_string()
+}
+
+/// A name that is still a reference to a package's resource (`@{Vendor.App_1.0.0.0_x64__id?ms-resource://...}`)
+/// says nothing to the user; the package's own name does. `None` when there is none in it.
+fn plain_name(name: &str) -> Option<String> {
+    if !name.to_ascii_lowercase().contains("ms-resource:") {
+        return Some(name.to_string());
+    }
+    let package = name.strip_prefix("@{")?.split(['_', '?']).next()?.trim();
+    (!package.is_empty() && !package.to_ascii_lowercase().contains("ms-resource:")).then(|| package.to_string())
+}
+
 fn registry_app(key: &RegKey, hive: &str, key_name: &str, is_32bit: bool) -> Option<App> {
-    let text = |name: &str| key.get_value::<String, _>(name).unwrap_or_default().trim().to_string();
+    let text = |name: &str| reg_text(key, name);
     let flag = |name: &str| key.get_value::<u32, _>(name).unwrap_or(0) != 0;
 
-    let name = text("DisplayName");
-    if name.is_empty() {
+    let shown = text("DisplayName");
+    if shown.is_empty() {
         return None;
     }
+    let name = plain_name(&shown).unwrap_or_else(|| key_name.to_string());
     let bits = if is_32bit { "32" } else { "64" };
     let parent_key = text("ParentKeyName");
     let is_msi = flag("WindowsInstaller");
@@ -349,7 +367,10 @@ fn appx_app(pkg: &Package) -> windows::core::Result<Option<App>> {
     let display = text(pkg.DisplayName());
     Ok(Some(App {
         id: format!("APPX:{full_name}"),
-        name: if display.is_empty() { id.Name()?.to_string() } else { display },
+        name: match plain_name(&display).filter(|name| !name.is_empty()) {
+            Some(name) => name,
+            None => id.Name()?.to_string(),
+        },
         version: format!("{}.{}.{}.{}", v.Major, v.Minor, v.Build, v.Revision),
         publisher: text(pkg.PublisherDisplayName()),
         category: Category::Store,
@@ -395,6 +416,38 @@ fn date_from_filetime_ticks(ticks: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use winreg::enums::HKEY_CURRENT_USER;
+
+    #[test]
+    fn text_after_a_nul_is_not_part_of_a_name() {
+        let path = format!(r"Software\RidTest\nul-{}", std::process::id());
+        let (key, _) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(&path).unwrap();
+        let bytes = |text: &str| text.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
+        let set = |name: &str, text: &str| {
+            key.set_raw_value(name, &winreg::RegValue { bytes: bytes(text).into(), vtype: winreg::enums::REG_SZ }).unwrap();
+        };
+        set("DisplayName", "游戏加加\0GamePlusPlus_UninstallMutex\0GamePP.exe\0");
+        set("UninstallString", "\"C:\\G\\un.exe\" /S\0/rest\0");
+        set("Publisher", " Plain \0");
+        let app = registry_app(&key, "HKCU", "GamePP", false);
+        let empty = reg_text(&key, "Missing");
+        let _ = RegKey::predef(HKEY_CURRENT_USER).delete_subkey_all(&path);
+        let app = app.unwrap();
+        assert_eq!(app.name, "游戏加加");
+        assert_eq!(app.uninstall_string, "\"C:\\G\\un.exe\" /S");
+        assert_eq!(app.publisher, "Plain");
+        assert_eq!(empty, "");
+    }
+
+    #[test]
+    fn an_unresolved_resource_is_not_a_name() {
+        let photos = "@{Microsoft.OneDrivePhotos_26.218.1108.6_neutral__8wekyb3d8bbwe?ms-resource://Microsoft.OneDrivePhotos/Resources/PhotosDisplayName}";
+        assert_eq!(plain_name(photos).as_deref(), Some("Microsoft.OneDrivePhotos"));
+        assert_eq!(plain_name("ms-resource:AppDisplayName"), None);
+        assert_eq!(plain_name("@{ms-resource:AppDisplayName}"), None);
+        assert_eq!(plain_name("7-Zip 26.02 (x64)").as_deref(), Some("7-Zip 26.02 (x64)"));
+        assert_eq!(plain_name("").as_deref(), Some(""));
+    }
 
     #[test]
     fn steam_manifest_fills_missing_icon_and_location_on_registry_entries() {

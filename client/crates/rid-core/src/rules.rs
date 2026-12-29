@@ -18,6 +18,9 @@ use crate::{names, paths};
 /// How long an answer (including "no rules") is used before the server is asked again.
 const FRESH_SECS: u64 = 24 * 3600;
 
+/// The server refuses longer keys (`isKey` in server/src/rules.ts).
+const LONGEST_KEY: usize = 100;
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Rule {
     pub kind: String,
@@ -39,8 +42,9 @@ struct Answer {
 }
 
 /// The name a program's rules are filed under: its display name without version, letters and digits only.
+/// `None` for one longer than the server files rules under: asking could only fail.
 pub fn key_of(app: &App) -> Option<String> {
-    names::name_keys(&app.name).pop()
+    names::name_keys(&app.name).pop().filter(|key| key.encode_utf16().count() <= LONGEST_KEY)
 }
 
 fn cache_file(key: &str) -> io::Result<PathBuf> {
@@ -189,6 +193,14 @@ mod tests {
 
     fn rule(kind: &str, path: &str) -> Rule {
         Rule { kind: kind.into(), path: path.into() }
+    }
+
+    #[test]
+    fn a_key_the_server_would_refuse_is_not_asked_for() {
+        let named = |name: String| key_of(&App { name, ..App::default() });
+        assert_eq!(named("a".repeat(100)), Some("a".repeat(100)));
+        assert_eq!(named("a".repeat(101)), None);
+        assert_eq!(named("加".repeat(100)), Some("加".repeat(100)));
     }
 
     #[test]

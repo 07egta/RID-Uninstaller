@@ -19,20 +19,28 @@ fn redact_with(text: &str, profile: &str) -> String {
     if profile.len() < 4 {
         return text.to_string();
     }
-    let (lower, needle) = (text.to_lowercase(), profile.to_lowercase());
-    // Lowercasing can change byte lengths for some scripts; then offsets would not line up.
-    if lower.len() != text.len() {
-        return text.to_string();
-    }
     let mut out = String::new();
-    let mut at = 0;
-    while let Some(found) = lower[at..].find(&needle) {
-        out.push_str(&text[at..at + found]);
-        out.push_str("%USERPROFILE%");
-        at += found + needle.len();
+    let mut rest = text;
+    while let Some(first) = rest.chars().next() {
+        if let Some(after) = after_path(rest, profile) {
+            out.push_str("%USERPROFILE%");
+            rest = after;
+        } else {
+            out.push(first);
+            rest = &rest[first.len_utf8()..];
+        }
     }
-    out.push_str(&text[at..]);
     out
+}
+
+/// What follows `path` at the start of `text`, whatever the case and the kind of slashes. Compared letter by
+/// letter: lowercasing a whole text can change its length, and positions in it would not line up.
+fn after_path<'a>(text: &'a str, path: &str) -> Option<&'a str> {
+    let slash = |c: char| c == '\\' || c == '/';
+    let mut rest = text.chars();
+    path.chars()
+        .all(|p| rest.next().is_some_and(|t| t == p || (slash(t) && slash(p)) || t.to_lowercase().eq(p.to_lowercase())))
+        .then_some(rest.as_str())
 }
 
 fn size(kb: u64) -> String {
@@ -162,6 +170,12 @@ mod tests {
         assert!(!redact_with(&twice, &profile).contains("Jane"));
         assert_eq!(redact_with("D:\\Games\\Tool", &profile), "D:\\Games\\Tool");
         assert_eq!(redact_with("anything", ""), "anything");
+        // A letter whose lower case is longer, before or behind the profile.
+        assert_eq!(redact_with(r"İ C:\Users\Jane Doe\İstanbul\a.exe", r"C:\Users\Jane Doe"), r"İ %USERPROFILE%\İstanbul\a.exe");
+        assert_eq!(redact_with(r"C:\Users\İnci\a.exe", r"C:\Users\İnci"), r"%USERPROFILE%\a.exe");
+        assert_eq!(redact_with(r"C:\Users\ÉMILE\a.exe", r"C:\Users\Émile"), r"%USERPROFILE%\a.exe");
+        assert_eq!(redact_with("file:///c:/users/jane doe/a.exe", r"C:\Users\Jane Doe"), "file:///%USERPROFILE%/a.exe");
+        assert_eq!(redact_with(r"C:\Users\Jane", r"C:\Users\Jane Doe"), r"C:\Users\Jane");
     }
 
     #[test]
