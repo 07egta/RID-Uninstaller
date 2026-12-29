@@ -9,7 +9,7 @@ import { inv, listReady } from "./store";
 
 /** Finds the programs that dropped files, shortcuts and folders belong to, and asks where that is not clear. */
 const props = defineProps<{ paths: string[] }>();
-const emit = defineEmits<{ start: [apps: App[]]; close: [] }>();
+const emit = defineEmits<{ start: [apps: App[]]; search: [path: string]; close: [] }>();
 
 interface Row {
   found: Identified;
@@ -92,6 +92,7 @@ onMounted(async () => {
           <span class="app-card-meta">{{ [a.publisher, a.version].filter(Boolean).join(" · ") }}</span>
         </label>
         <div v-if="!clear(row.found)" class="drop-actions">
+          <button v-if="row.found.reason === 'not_installed'" type="button" class="btn" @click="emit('search', row.found.target ?? row.found.path)">{{ t("drop.lookThere") }}</button>
           <button type="button" class="btn" @click="chooseFolder(row).catch(report)">{{ t("drop.folder") }}</button>
           <button type="button" class="btn" :aria-expanded="row.picking" @click="row.picking = !row.picking">{{ t("drop.fromList") }}</button>
         </div>

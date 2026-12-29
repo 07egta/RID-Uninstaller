@@ -2,7 +2,7 @@
 import { save } from "@tauri-apps/plugin-dialog";
 import { computed, onMounted, ref } from "vue";
 import { report as showError } from "./actions";
-import { type App, type Leftover, type Proc, type Report, api, appIcon, formatSize, isDeclined, localMessage, localProblem, targetText } from "./api";
+import { type App, type Leftover, type Proc, type Report, type Unlisted, api, appIcon, formatSize, isDeclined, localMessage, localProblem, targetText } from "./api";
 import { t } from "./i18n";
 import { prefs } from "./prefs";
 import { preselected, removableUnseen } from "./review";
@@ -10,7 +10,7 @@ import { type Run, exitText, newRun, runInOrder } from "./runs";
 import { type JobMode, sizeOf } from "./store";
 import { asking, showHistory, showMenu, showToast } from "./ui";
 
-const props = defineProps<{ mode: JobMode; apps: App[]; itemized?: boolean }>();
+const props = defineProps<{ mode: JobMode; apps: App[]; itemized?: boolean; unlisted?: Unlisted }>();
 /** `left`: the programs that were tried and are still there. */
 const emit = defineEmits<{ close: [changed: boolean, left: string[]] }>();
 
@@ -40,7 +40,8 @@ const stopRest = ref(false);
 const done = computed(() => runs.value.filter((r) => r.state === "done"));
 const unfinished = computed(() => runs.value.filter((r) => r.state !== "done"));
 /// Tried and still there; what never ran, for want of administrator rights too, is not offered for forced removal.
-const forceable = computed(() => runs.value.filter((r) => (r.state === "failed" && !isDeclined(r.message)) || r.state === "cancelled"));
+/// Nor is a program that no list has: that its files are its own is known from its uninstaller alone.
+const forceable = computed(() => (props.unlisted ? [] : runs.value.filter((r) => (r.state === "failed" && !isDeclined(r.message)) || r.state === "cancelled")));
 
 /// The programs this is about: skipped ones drop out, and leftovers are only those of what was removed.
 const about = ref<string[]>(props.apps.map((a) => a.name));
@@ -152,12 +153,14 @@ const runDetail = (r: Run) =>
   [
     localMessage(r.message),
     r.exitCode === null ? "" : t("run.exit", exitText(r.exitCode)),
-    r.stillInstalled === null ? "" : t(r.stillInstalled ? "run.still" : "run.gone"),
+    r.stillInstalled === null ? "" : t(props.unlisted ? (r.stillInstalled ? "un.still" : "un.gone") : r.stillInstalled ? "run.still" : "run.gone"),
   ]
     .filter(Boolean)
     .join(" · ");
 
 function afterUninstall() {
+  // Said so before it was uninstalled.
+  if (props.unlisted && scanIds.value.length) return scan();
   if (!scanIds.value.length || prefs.wizard === "off") return close();
   if (prefs.wizard === "auto") return scan();
   step.value = "ask";
@@ -173,10 +176,10 @@ const scan = () =>
   guarded(async () => {
     step.value = "scanning";
     const ids = scanIds.value;
-    found.value = (await api.scanLeftovers(ids)).map((l) => ({ ...l, checked: preselected(l, prefs.review) }));
+    found.value = (await api.scanLeftovers(ids)).map((l) => ({ ...l, checked: !props.unlisted && preselected(l, prefs.review) }));
     procs.value = await api.processes(ids);
     if (!found.value.length) return succeed(t("wiz.nothing"));
-    if (removableUnseen(found.value, prefs.review, { permanent: prefs.permanentDelete, forced, running: procs.value.length > 0 })) return finish();
+    if (!props.unlisted && removableUnseen(found.value, prefs.review, { permanent: prefs.permanentDelete, forced, running: procs.value.length > 0 })) return finish();
     step.value = "review";
   });
 
@@ -285,7 +288,24 @@ onMounted(() =>
     <h2 id="wizard-title">{{ title }}</h2>
 
     <template v-if="step === 'confirm'">
-      <ul v-if="itemized" class="app-cards">
+      <template v-if="unlisted">
+        <ul class="app-cards">
+          <li>
+            <img class="app-icon" :src="appIcon(unlisted.app)" alt="" />
+            <span class="drop-head">
+              <span class="app-card-name">{{ unlisted.app.name }}</span>
+              <span class="drop-path">{{ unlisted.uninstaller }}</span>
+            </span>
+            <span class="app-card-meta">{{ formatSize(unlisted.app.size_kb) }}</span>
+          </li>
+        </ul>
+        <div v-if="unlisted.kind === 'nsis'" class="notice">
+          <p>{{ t("un.confirmFolder", unlisted.folder) }}</p>
+          <p v-if="unlisted.inside.length">{{ t("un.confirmInside", unlisted.inside.join(", ")) }}</p>
+        </div>
+        <p class="note">{{ t("un.confirm") }}</p>
+      </template>
+      <ul v-else-if="itemized" class="app-cards">
         <li v-for="(a, i) in apps" :key="a.id">
           <label class="check drop-app">
             <input v-model="chosen" type="checkbox" :value="a.id" :aria-label="a.name" />
@@ -336,7 +356,7 @@ onMounted(() =>
         <span class="note">{{ t("wiz.runningInfo") }}</span>
         <span class="spacer"></span>
         <button v-if="runs.some((r) => r.state === 'waiting')" type="button" class="btn" :disabled="stopRest" @click="stopRest = true">{{ t("run.stopRest") }}</button>
-        <button type="button" class="btn" :title="t('wiz.cancelInfo')" @click="api.cancelTask('uninstall')">{{ t("wiz.cancelRun") }}</button>
+        <button type="button" class="btn" :title="t(unlisted ? 'un.cancelInfo' : 'wiz.cancelInfo')" @click="api.cancelTask('uninstall')">{{ t("wiz.cancelRun") }}</button>
       </div>
     </template>
 

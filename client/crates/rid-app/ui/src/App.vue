@@ -45,6 +45,8 @@ import {
   tracing,
   upgradeJob,
   silentSources,
+  searchUnlisted,
+  unlisted,
   upgrades,
   view,
 } from "./store";
@@ -56,6 +58,7 @@ import UpdatesView from "./UpdatesView.vue";
 import ToastBar from "./ToastBar.vue";
 import { asking, confirmBox, menu, notify, prompt, showHistory, showMenu, prefsPage } from "./ui";
 import logo from "../../icons/128x128.png";
+import UnlistedView from "./UnlistedView.vue";
 import UninstallerView from "./UninstallerView.vue";
 import { finished as finishedTask } from "./upgradeTasks";
 import Wizard from "./Wizard.vue";
@@ -143,6 +146,7 @@ const glyphs = {
   details: "M4 5h16v14H4z M14.5 5v14",
   quarantine: "M4 8h16v11H4z M3 4h18v4H3z M10 12h4",
   leftovers: "M12 4l8 4-8 4-8-4z M4 12l8 4 8-4 M4 16l8 4 8-4",
+  unlisted: "M20 11V8h-9L9 5H4v14h6 M15.5 19a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M21 21l-3-3",
   bug: "M9 7a3 3 0 0 1 6 0 M7 10h10v5a5 5 0 0 1-10 0z M12 10v10 M3 13h4 M17 13h4 M4.5 7.5L7 10 M19.5 7.5L17 10 M4.5 20L7.5 17.5 M19.5 20l-3-2.5",
   github:
     "M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z",
@@ -253,6 +257,7 @@ const title = computed(() => {
   if (view.value === "startup") return t("tb.startup");
   if (view.value === "updates") return t("nav.updates");
   if (view.value === "leftovers") return t("nav.leftovers");
+  if (view.value === "unlisted") return t("nav.unlisted");
   return category.value === "recent" ? t("cat.recent", recentCount.value) : t(`cat.${category.value}`);
 });
 
@@ -263,7 +268,7 @@ function show(c: ListCategory) {
 
 const refreshing = ref(false);
 const busy = computed(
-  () => refreshing.value || (view.value === "updates" && (upgrades.loading || upgradeJob.running)) || (view.value === "leftovers" && leftovers.scanning),
+  () => refreshing.value || (view.value === "updates" && (upgrades.loading || upgradeJob.running)) || (view.value === "leftovers" && leftovers.scanning) || (view.value === "unlisted" && unlisted.searching),
 );
 async function reload() {
   if (busy.value) return;
@@ -273,6 +278,7 @@ async function reload() {
   try {
     if (view.value === "updates") await refreshUpdates();
     else if (view.value === "leftovers") await refreshOrphans();
+    else if (view.value === "unlisted") await (unlisted.root && searchUnlisted(unlisted.root));
     else await (view.value === "startup" ? refreshStartup() : refresh());
   } catch (e) {
     report(e);
@@ -295,8 +301,10 @@ watch(view, () => (filter.value = ""));
 
 function finished(changed: boolean, left: string[] = []) {
   const apps = job.value?.apps ?? [];
+  const found = job.value?.unlisted;
   job.value = null;
   if (!changed) return;
+  if (found && !left.includes(found.app.id)) unlisted.items = unlisted.items.filter((f) => f.app.id !== found.app.id);
   // What is done is no longer picked, without waiting for the list; what failed stays picked for another try.
   if (picking.value) unpick(apps.filter((a) => !left.includes(a.id)));
   // A program that is gone took its startup entries with it and may have left something behind.
@@ -315,6 +323,14 @@ function startDropped(apps: App[]) {
   dropped.value = null;
   if (fromShell && apps.length === 1) locate("app", apps[0].id);
   job.value = { mode: "uninstall", apps, itemized: true };
+}
+
+/** What was dropped belongs to no listed program: its folder may still have an uninstaller. */
+function searchDropped(path: string) {
+  dropped.value = null;
+  view.value = "unlisted";
+  unlisted.exclude = [];
+  searchUnlisted(path).catch(report);
 }
 
 async function exportHtml() {
@@ -515,6 +531,11 @@ onUnmounted(() => removeEventListener("keydown", onKey));
         <span class="nav-text">{{ t("nav.leftovers") }}</span>
         <span class="count">{{ leftovers.items.filter((o) => o.certain).length || "" }}</span>
       </button>
+      <button type="button" class="nav" :class="{ active: view === 'unlisted' }" :title="tip(t('nav.unlisted'))" @click="view = 'unlisted'">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="glyphs.unlisted" /></svg>
+        <span class="nav-text">{{ t("nav.unlisted") }}</span>
+        <span class="count">{{ unlisted.items.filter((f) => !f.blocked).length || "" }}</span>
+      </button>
       <button type="button" class="nav" :title="tip(t('cat.trace'))" @click="tracing = {}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="glyphs.trace" /></svg>
         <span class="nav-text">{{ t("cat.trace") }}</span>
@@ -624,6 +645,7 @@ onUnmounted(() => removeEventListener("keydown", onKey));
       <UninstallerView v-if="view === 'uninstaller'" ref="uninstaller" />
       <StartupView v-else-if="view === 'startup'" />
       <LeftoversView v-else-if="view === 'leftovers'" />
+      <UnlistedView v-else-if="view === 'unlisted'" />
       <UpdatesView v-else />
 
       <footer class="status" role="status">
@@ -639,6 +661,14 @@ onUnmounted(() => removeEventListener("keydown", onKey));
         <template v-else-if="view === 'leftovers'">
           <span>{{ leftovers.scanning ? t("or.scanning") : t("or.total", leftovers.items.length, formatSize(orphanTotalKb) || "0 KB") }}</span>
           <span v-if="leftovers.warnings.length" :title="leftovers.warnings.join('\n')">{{ t("status.warnings", leftovers.warnings.length) }}</span>
+        </template>
+        <template v-else-if="view === 'unlisted'">
+          <span v-if="unlisted.searching">{{ t("un.searching", unlisted.folders, unlisted.found) }}</span>
+          <template v-else-if="unlisted.folders">
+            <span>{{ t("un.total", unlisted.items.length, unlisted.folders) }}</span>
+            <span v-if="unlisted.listed">{{ t("un.listed", unlisted.listed) }}</span>
+            <span v-if="unlisted.unreadable">{{ t("un.unreadable", unlisted.unreadable) }}</span>
+          </template>
         </template>
         <span v-else>{{ t("st.total", startup.items.length, startup.items.filter((i) => i.status === "running").length) }}</span>
       </footer>
@@ -658,8 +688,8 @@ onUnmounted(() => removeEventListener("keydown", onKey));
     </dialog>
 
     <!-- Keyed so that a new job always starts a fresh wizard. -->
-    <Wizard v-if="job" :key="job.apps[0].id + job.mode" :mode="job.mode" :apps="job.apps" :itemized="job.itemized" @close="finished" />
-    <DropDialog v-if="dropped" :paths="dropped.paths" @start="startDropped" @close="dropped = null" />
+    <Wizard v-if="job" :key="job.apps[0].id + job.mode" :mode="job.mode" :apps="job.apps" :itemized="job.itemized" :unlisted="job.unlisted" @close="finished" />
+    <DropDialog v-if="dropped" :paths="dropped.paths" @start="startDropped" @search="searchDropped" @close="dropped = null" />
     <div v-if="dragging" class="drop-hint" role="status">
       <p>{{ t("drop.hint") }}</p>
       <p class="note">{{ t("drop.safe") }}</p>

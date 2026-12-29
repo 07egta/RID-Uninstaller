@@ -1080,6 +1080,69 @@ mark {
   margin: 16px auto 0;
 }
 
+/* Programs that no list has */
+
+.find-start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 72px 12px 24px;
+  color: var(--muted);
+  line-height: 1.6;
+  text-align: center;
+}
+
+.find-start h2 {
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.find-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.find-place,
+.find-excluded {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.find-place .orphan-path {
+  flex: 1 1 180px;
+  color: var(--text);
+}
+
+.find-excluded .chip {
+  max-width: 100%;
+  overflow: hidden;
+  border: 0;
+  text-overflow: ellipsis;
+}
+
+.find-notice {
+  margin: 12px 6px 0;
+}
+
+.find-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.find-row .app-icon {
+  width: 28px;
+  height: 28px;
+}
+
 .props dd .command {
   display: inline-block;
   padding: 4px 7px;

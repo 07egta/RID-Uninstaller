@@ -14,6 +14,7 @@ pub mod elevation;
 pub mod facts;
 pub mod fonts;
 pub mod icons;
+mod innolog;
 pub mod installer;
 pub mod inventory;
 pub mod links;
@@ -41,6 +42,7 @@ pub mod traced;
 #[cfg(test)]
 mod testutil;
 pub mod uninstall;
+pub mod unlisted;
 pub mod updates;
 pub mod upgrade;
 pub mod usage;

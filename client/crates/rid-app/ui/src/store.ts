@@ -10,6 +10,7 @@ import {
   type SourceReport,
   type StartupItem,
   type TraceRecord,
+  type Unlisted,
   type UpdateItem,
   api,
   appIcon,
@@ -24,7 +25,7 @@ import { type Task, type UpgradeEvent, applyEvent, finished, newTask, reset, ret
 // shortcut: a fixed window of days, make it a preference if people ask for another.
 const RECENT_DAYS = 7;
 
-export type View = "uninstaller" | "startup" | "updates" | "leftovers";
+export type View = "uninstaller" | "startup" | "updates" | "leftovers" | "unlisted";
 export type ListCategory = Category | "recent" | "all";
 export type JobMode = "uninstall" | "modify" | "force" | "entry";
 
@@ -44,8 +45,8 @@ export const category = ref<ListCategory>("apps");
 export const filter = ref("");
 export const selected = reactive(new Set<string>());
 /// `itemized`: programs found for something dropped on the window or picked in Explorer. Always confirmed,
-/// run in the given order, with the outcome of each shown.
-export const job = ref<{ mode: JobMode; apps: App[]; itemized?: boolean } | null>(null);
+/// run in the given order, with the outcome of each shown. `unlisted`: the one program is in no list.
+export const job = ref<{ mode: JobMode; apps: App[]; itemized?: boolean; unlisted?: Unlisted } | null>(null);
 /// Files, shortcuts and folders to find the programs of; `shell` when Explorer's menu sent them.
 export const dropped = ref<{ paths: string[]; shell?: boolean } | null>(null);
 /// The install-and-trace dialog: `null` closed, otherwise open (optionally appending to a program).
@@ -289,6 +290,37 @@ export async function refreshOrphans() {
     }
   } finally {
     leftovers.scanning = false;
+  }
+}
+
+/** The search of a folder for programs that no list has. Goes on while other pages are shown. */
+export const unlisted = reactive({
+  root: "",
+  exclude: [] as string[],
+  items: [] as Unlisted[],
+  searching: false,
+  /** So far while searching, in all afterwards. */
+  folders: 0,
+  found: 0,
+  unreadable: 0,
+  listed: 0,
+  stopped: false,
+  error: "",
+});
+
+void listen<[number, number]>("unlisted-progress", ({ payload: [folders, found] }) => Object.assign(unlisted, { folders, found }));
+
+/** Searches a folder, or the one a file is in. */
+export async function searchUnlisted(path: string) {
+  if (unlisted.searching) return;
+  Object.assign(unlisted, { root: path, items: [], searching: true, folders: 0, found: 0, unreadable: 0, listed: 0, stopped: false, error: "" });
+  try {
+    Object.assign(unlisted, await api.unlistedSearch(path, unlisted.exclude));
+  } catch (e) {
+    unlisted.error = String(e);
+    throw e;
+  } finally {
+    unlisted.searching = false;
   }
 }
 

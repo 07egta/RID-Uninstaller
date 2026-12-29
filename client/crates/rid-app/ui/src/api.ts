@@ -150,6 +150,9 @@ export const api = {
   aiTrial: (provider: AiDraft) => invoke<{ milliseconds: number; well_formed: boolean }>("ai_trial", { provider }),
   aiProblem: (baseUrl: string, model: string) => invoke<string | null>("ai_problem", { baseUrl, model }),
   saveTextFile: (path: string, contents: string) => invoke<void>("save_text_file", { path, contents }),
+  /** Looks for programs that no list has in a folder, or the one a file is in; `unlisted-progress` tells how far it is. */
+  unlistedSearch: (path: string, exclude: string[]) => invoke<UnlistedReport>("unlisted_search", { path, exclude }),
+  unlistedStop: () => invoke<void>("unlisted_stop"),
   uninstallRun: (id: string, modify: boolean, quiet: boolean) =>
     invoke<RunResult>("uninstall_run", { id, modify, quiet }),
   quietSupport: (ids: string[]) => invoke<boolean[]>("quiet_support", { ids }),
@@ -377,6 +380,34 @@ export interface OrphanReport {
   duration_ms: number;
 }
 
+/** A program that is missing from every list, found by its uninstaller (see `unlisted.rs`). */
+export interface Unlisted {
+  app: App;
+  kind: "inno" | "nsis" | "other";
+  uninstaller: string;
+  folder: string;
+  /** The folder also holds something else, so it is never offered as a leftover. */
+  shared: boolean;
+  /** Folders in it with programs of their own. */
+  inside: string[];
+  /** Why it is only shown; `related` is the folder or program this is about. */
+  blocked: "moved" | "no_log" | "shared" | "inside_program" | "unsupported" | null;
+  related: string;
+  /** Windows will ask for an administrator. */
+  admin: boolean;
+  modified: string | null;
+}
+
+export interface UnlistedReport {
+  root: string;
+  items: Unlisted[];
+  folders: number;
+  unreadable: number;
+  /** Uninstallers of programs that are in the list already. */
+  listed: number;
+  stopped: boolean;
+}
+
 export interface Proc {
   pid: number;
   path: string;
@@ -420,6 +451,9 @@ const knownMessages: [string, MsgKey][] = [
   ["this update could not be found again", "err.updateGone"],
   ["vcpkg gave no plan for this upgrade", "err.noPlan"],
   ["this folder does not exist", "err.noFolder"],
+  ["choose a folder on a drive of this computer", "err.badPlace"],
+  ["this folder belongs to Windows", "err.windowsFolder"],
+  ["this program has changed since it was found", "err.foundChanged"],
   ["the download folder is a link to another place", "err.folderLink"],
   ["the download folder cannot be written to", "err.folderWrite"],
   ["the update could not be downloaded", "err.updNetwork"],
