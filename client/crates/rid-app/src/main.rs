@@ -14,7 +14,7 @@ use rid_core::scan::{self, Leftover, Target};
 use rid_core::paths::Scope;
 use rid_core::worker::{self, Job};
 use rid_core::proxy::Route;
-use rid_core::{ai, classes, downloads, dropfiles, elevation, facts, icons, installer, links, orphans, owner, paths, proxy, rules, secrets, selfupdate, shell, startup, traced, uninstall, updates, upgrade};
+use rid_core::{ai, classes, downloads, dropfiles, elevation, facts, icons, installer, links, orphans, owner, paths, proxy, rules, secrets, selfupdate, shell, startup, traced, uninstall, unlisted, updates, upgrade};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{Emitter, Manager};
@@ -35,6 +35,11 @@ struct AppState {
     /// Programs an earlier list had and the current one does not: a list read while a removal is
     /// still being worked on must not take away the details it works from.
     gone: Mutex<Vec<App>>,
+    /// Programs no list has, as last found in a folder. Their uninstallers are run from here: the window only
+    /// names them.
+    unlisted: Mutex<Vec<unlisted::Found>>,
+    searching: AtomicBool,
+    stop_search: AtomicBool,
     /// The change to the system being made now. One at a time: an update and an uninstall would fight
     /// over Windows Installer and over each other's files.
     activity: Mutex<Option<Activity>>,
@@ -124,8 +129,9 @@ fn known(state: &AppState, ids: &[String]) -> CmdResult<Vec<App>> {
     let found: CmdResult<Vec<App>> = {
         let apps = state.apps.lock().map_err(err)?;
         let gone = state.gone.lock().map_err(err)?;
+        let unlisted = state.unlisted.lock().map_err(err)?;
         ids.iter()
-            .map(|id| apps.iter().chain(gone.iter()).find(|a| &a.id == id).cloned().ok_or_else(|| format!("unknown program: {id}")))
+            .map(|id| apps.iter().chain(gone.iter()).chain(unlisted.iter().map(|f| &f.app)).find(|a| &a.id == id).cloned().ok_or_else(|| format!("unknown program: {id}")))
             .collect()
     };
     // The list is shown before Windows Installer's locations are known; work on a program needs them.
@@ -650,8 +656,53 @@ struct RunResult {
     still_installed: bool,
 }
 
+/// Looks through a folder, or the one a file is in, for programs that no list has. Only reads; `unlisted-progress`
+/// tells how many folders and uninstallers there were so far.
 #[tauri::command(async)]
-fn uninstall_run(state: State, id: String, modify: bool, quiet: bool) -> CmdResult<RunResult> {
+fn unlisted_search(app: tauri::AppHandle, state: State, path: String, exclude: Vec<PathBuf>) -> CmdResult<unlisted::Report> {
+    if state.searching.swap(true, Ordering::SeqCst) {
+        return Err(BUSY.into());
+    }
+    state.stop_search.store(false, Ordering::Relaxed);
+    let path = Path::new(&path);
+    let root = if path.is_file() { path.parent().unwrap_or(path) } else { path };
+    let installed = inventory::list_full().apps;
+    let report = unlisted::search(root, &exclude, &installed, &Roots::from_system(), &state.stop_search, &|folders, found| {
+        let _ = app.emit("unlisted-progress", (folders, found));
+    });
+    state.searching.store(false, Ordering::SeqCst);
+    let report = report.map_err(err)?;
+    *state.unlisted.lock().map_err(err)? = report.items.clone();
+    Ok(report)
+}
+
+#[tauri::command]
+fn unlisted_stop(state: State) {
+    state.stop_search.store(true, Ordering::Relaxed);
+}
+
+/// Runs the uninstaller of a program found in a folder, if it still passes every check.
+fn uninstall_unlisted(state: &AppState, window: &tauri::WebviewWindow, id: &str) -> CmdResult<RunResult> {
+    let uninstaller = state.unlisted.lock().map_err(err)?.iter().find(|f| f.app.id == id).map(|f| PathBuf::from(&f.uninstaller));
+    let uninstaller = uninstaller.ok_or_else(|| format!("unknown program: {id}"))?;
+    let _working = state.begin(Activity::Uninstall)?;
+    let now = unlisted::look_again(&uninstaller, &inventory::list_full().apps, &Roots::from_system());
+    let Some(now) = now.filter(|f| f.blocked.is_none()) else {
+        return Err("this program has changed since it was found".into());
+    };
+    if let Some(found) = state.unlisted.lock().map_err(err)?.iter_mut().find(|f| f.app.id == id) {
+        *found = now.clone();
+    }
+    let parent = window.hwnd().map_or(0, |h| h.0 as isize);
+    let outcome = unlisted::run(&now, parent, &state.cancel)?;
+    Ok(RunResult { exit_code: outcome.exit_code, cancelled: outcome.cancelled, still_installed: uninstaller.exists() })
+}
+
+#[tauri::command(async)]
+fn uninstall_run(window: tauri::WebviewWindow, state: State, id: String, modify: bool, quiet: bool) -> CmdResult<RunResult> {
+    if id.starts_with(unlisted::PREFIX) {
+        return uninstall_unlisted(&state, &window, &id);
+    }
     let app = known(&state, std::slice::from_ref(&id))?.remove(0);
     let _working = state.begin(Activity::Uninstall)?;
     let elevated = || state.elevated.run::<uninstall::Outcome>(Job::Uninstall { app_id: id.clone(), modify, quiet }, &mut |_| {});
@@ -1089,8 +1140,9 @@ fn scan_leftovers(state: State, ids: Vec<String>) -> CmdResult<Vec<Found>> {
         // only adds what the recording does not already cover.
         let recorded = traced::load(&app.id).map(|r| scan::traced(&r.items, &roots, &others)).unwrap_or_default();
         let searched = if app.id.starts_with("TRACE:") { Vec::new() } else { scan::scan(app, &installed, &roots) };
-        // Package managers keep to their own folders; rules are for ordinary programs.
-        let ordinary = !["TRACE:", "SCOOP:", "CHOCO:"].iter().any(|p| app.id.starts_with(p));
+        // Package managers keep to their own folders; rules are for ordinary programs. The name of a program no
+        // list has may be that of a folder, which is nobody else's business.
+        let ordinary = !["TRACE:", "SCOOP:", "CHOCO:", unlisted::PREFIX].iter().any(|p| app.id.starts_with(p));
         let nominated = if ordinary { rules::leftovers(&rules::fetch(rid_core::SERVER, app), &roots, &others) } else { Vec::new() };
         for leftover in recorded.into_iter().chain(searched).chain(nominated) {
             // Two programs of one batch can point at the same item; it is listed once.
@@ -1126,7 +1178,9 @@ fn kill_processes(state: State, ids: Vec<String>, pids: Vec<u32>) -> CmdResult<V
     }
     // Processes of another account, or elevated ones: the administrator side checks and ends them.
     let still_running: Vec<u32> = refused.into_iter().filter(|&pid| dirs.iter().any(|dir| procs::running_in(dir).iter().any(|p| p.pid == pid))).collect();
-    if still_running.is_empty() || elevation::is_elevated() {
+    // It only knows listed programs.
+    let unknown_there = ids.iter().all(|id| id.starts_with(unlisted::PREFIX));
+    if still_running.is_empty() || unknown_there || elevation::is_elevated() {
         return Ok(still_running.iter().map(|pid| format!("{pid}: could not be terminated")).collect());
     }
     state.elevated.run(Job::Kill { app_ids: ids, pids: still_running }, &mut |_| {})
@@ -1165,7 +1219,7 @@ fn remove(state: &AppState, label: &str, ids: &[String], apps: &[App], targets: 
         let job = Job::Remove {
             label: label.into(),
             ids: ids.to_vec(),
-            rule_names: apps.iter().map(|a| a.name.clone()).collect(),
+            rule_names: apps.iter().filter(|a| !a.id.starts_with(unlisted::PREFIX)).map(|a| a.name.clone()).collect(),
             folders: scan::known_folders(apps, &roots, &[]),
             targets: machine,
             permanent,
@@ -1622,6 +1676,8 @@ fn main() {
             ai_models,
             ai_trial,
             save_text_file,
+            unlisted_search,
+            unlisted_stop,
             uninstall_run,
             cancel_task,
             quit_anyway,

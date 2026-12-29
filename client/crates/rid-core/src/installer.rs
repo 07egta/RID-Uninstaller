@@ -41,6 +41,21 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
     haystack.windows(needle.len()).any(|w| w == needle)
 }
 
+/// Whether NSIS made this file as an uninstaller: its setup files have the same markers, but not the flag.
+/// The header follows the program part, at a multiple of 512.
+pub(crate) fn is_nsis_uninstaller(path: &Path) -> bool {
+    const UNINSTALL: u8 = 1;
+    let bytes = head(path);
+    let mut at = 0;
+    while let Some(header) = bytes.get(at..at + 20) {
+        if header[4..8] == 0xDEAD_BEEFu32.to_le_bytes() && header[8..20] == *b"NullsoftInst" {
+            return header[0] & UNINSTALL != 0;
+        }
+        at += 512;
+    }
+    false
+}
+
 fn sibling(exe: &Path, name: &str) -> bool {
     exe.parent().is_some_and(|dir| dir.join(name).is_file())
 }

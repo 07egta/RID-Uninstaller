@@ -182,6 +182,37 @@ fn debug_privilege(on: bool) -> windows::core::Result<()> {
     }
 }
 
+/// Adds the running processes that those in `family` started, and what these started; whether any runs now.
+/// The one the family began with is not counted. Asked again and again, it also follows a program that hands
+/// over to another and leaves.
+pub(crate) fn started_by(family: &mut std::collections::HashSet<u32>) -> bool {
+    let mut pairs = Vec::new();
+    // SAFETY: `entry.dwSize` is set as the API requires; the snapshot handle is owned by `Handle`.
+    unsafe {
+        let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return false };
+        let snapshot = Handle(snapshot);
+        let mut entry = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut more = Process32FirstW(snapshot.0, &mut entry).is_ok();
+        while more {
+            pairs.push((entry.th32ParentProcessID, entry.th32ProcessID));
+            more = Process32NextW(snapshot.0, &mut entry).is_ok();
+        }
+    }
+    loop {
+        let known = family.len();
+        for (parent, pid) in &pairs {
+            if family.contains(parent) {
+                family.insert(*pid);
+            }
+        }
+        if family.len() == known {
+            // The number of one that ended without leaving any behind may be given to a stranger.
+            family.retain(|id| pairs.iter().any(|(parent, pid)| parent == id || pid == id));
+            return pairs.iter().any(|(parent, pid)| family.contains(parent) && family.contains(pid));
+        }
+    }
+}
+
 fn started(process: &Handle) -> Option<u64> {
     let [mut created, mut exited, mut kernel, mut user] = [FILETIME::default(); 4];
     // SAFETY: the handle is open for queries and all four times are valid for writing.
